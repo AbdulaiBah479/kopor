@@ -33,3 +33,18 @@ reason = "glob: build/lint tools only, on our own file names; not in the shipped
 id = "GHSA-g3hv-75wg-m249"
 ignoreUntil = 2027-02-28
 reason = "minimatch: build/lint tools only, on our own file patterns; not in the shipped app; parents do not accept the fixed major yet"
+
+[[IgnoredVulns]]
+id = "GHSA-c6wh-w8c3-cv3g"
+ignoreUntil = 2027-02-28
+reason = "glob: build/lint tools only (workbox-build, rimraf), on our own file names; not in the shipped app; forcing glob 14 under workbox-build broke the offline precache (tested 2026-11-20)"
+
+[[IgnoredVulns]]
+id = "GHSA-qxr8-q827-836c"
+ignoreUntil = 2027-02-28
+reason = "glob: build/lint tools only, on our own file names; not in the shipped app; parents do not accept the fixed major yet"
+
+[[IgnoredVulns]]
+id = "GHSA-c859-jr93-m5j4"
+ignoreUntil = 2027-02-28
+reason = "minimatch 10 inside glob 11 (workbox-build): build tool only, on our own file patterns; not in the shipped app; the fix is minimatch 11, which glob 11 does not accept"

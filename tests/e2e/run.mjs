@@ -1121,7 +1121,10 @@ await step('paid in dollars: $10 at Le 23 becomes a Le 230 expense with the doll
   const f = page.getByTestId('expense-form');
   await f.getByTestId('usd-open').click();
   await f.locator('[name=usd]').fill('10');
+  // Today's rate fills in by itself when the internet answers: let it land first, then type over it.
+  await page.waitForFunction(() => (document.querySelector('[name=usd_rate]')?.value ?? '') !== '', null, { timeout: 5000 }).catch(() => {});
   await f.locator('[name=usd_rate]').fill('23');
+  if (await f.locator('[name=usd_rate]').inputValue() !== '23') throw new Error('rate box: ' + await f.locator('[name=usd_rate]').inputValue());
   await f.getByTestId('usd-use').click();
   if ((await f.locator('[name=amount]').inputValue()).replace(/\D/g, '') !== '230') throw new Error('amount: ' + await f.locator('[name=amount]').inputValue());
   await tapInSheet(f.getByRole('button', { name: /Save expense/ }));
