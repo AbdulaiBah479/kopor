@@ -1514,5 +1514,6 @@ const v3: V3Dict = {
     joined: 'Tɛnki. Di shɔp we invayt yu go gɛt in rɛwad.',
     earned: 'Yu gɛt {{n}} fri mɔnt Kopor Pro. Tɛnki fɔ invayt!',
   },
+  crashx: { retry: 'Trai bak', home: 'Os' },
 };
 export default v3;

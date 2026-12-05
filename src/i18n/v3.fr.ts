@@ -1514,5 +1514,6 @@ const v3: V3Dict = {
     joined: 'Merci. La boutique qui vous a invité recevra sa récompense.',
     earned: 'Vous avez gagné {{n}} mois de Kopor Pro gratuit(s). Merci de nous recommander !',
   },
+  crashx: { retry: 'Réessayer', home: 'Accueil' },
 };
 export default v3;

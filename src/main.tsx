@@ -12,6 +12,8 @@ import { captureRef } from './lib/referral';
 applySavedAppearance(); // before the first paint, so there is no colour flash
 
 captureRef(); // an invite link (#/?ref=CODE): remember who invited this shop
+// The app ran fine for a while after a self-reload (ErrorBoundary): allow another one if a later update needs it.
+window.setTimeout(() => { try { sessionStorage.removeItem('kopor.autoReload'); } catch { /* private mode */ } }, 15_000);
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <HashRouter>

@@ -1512,6 +1512,7 @@ const v3 = {
     joined: 'Thank you. The shop that invited you will get its reward.',
     earned: 'You earned {{n}} free month(s) of Kopor Pro. Thank you for inviting!',
   },
+  crashx: { retry: 'Try again', home: 'Home' },
 };
 export default v3;
 export type V3Dict = typeof v3;

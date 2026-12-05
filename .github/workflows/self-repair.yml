@@ -1,0 +1,75 @@
+name: Self-repair
+# Kopor keeps itself safe between human changes. Every Monday (or by hand) it:
+#   1. installs the safe security fixes for its libraries (npm audit fix: never a breaking major version),
+#   2. runs every check the normal CI runs (lint, types, unit, database security, build, size, the full browser
+#      test, the UX audit and the button-tapping robot),
+#   3. only if ALL pass: saves the fix to main and redeploys the web app;
+#      if a fix breaks something, nothing is saved and an issue is opened so a person can look.
+# Weekly Dependabot updates (auto-merged when CI passes) cover the rest.
+on:
+  schedule:
+    - cron: '0 6 * * 1' # Mondays 06:00 UTC
+  workflow_dispatch:
+
+# Read-only by default; the job asks for what it needs.
+permissions:
+  contents: read
+
+concurrency: { group: self-repair, cancel-in-progress: false }
+
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # save a passing fix to main
+      actions: write  # start the web app deploy afterwards
+      issues: write   # report a fix that broke something
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Apply safe security fixes
+        id: fix
+        run: |
+          npm audit fix --no-fund || true
+          if git diff --quiet -- package.json package-lock.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"; echo "Nothing to fix: no known vulnerability has a safe fix."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"; git diff --stat
+          fi
+      - name: Run every check
+        id: checks
+        if: steps.fix.outputs.changed == 'true'
+        env:
+          BROWSER_CHANNEL: chrome
+        run: |
+          set -e
+          npm run lint
+          npm run knip
+          npm run typecheck
+          npm test
+          npm run test:db
+          npm run build
+          npm run size
+          npm run test:e2e
+          npm run test:ux
+          npm run test:crawl
+      - name: Save the fix and redeploy
+        if: steps.fix.outputs.changed == 'true' && steps.checks.outcome == 'success'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          git commit -m "Self-repair: safe security updates (all checks passed)"
+          git push
+          gh workflow run pages.yml --ref main
+      - name: Report a fix that broke something
+        if: failure() && steps.fix.outputs.changed == 'true'
+        run: |
+          gh issue create --title "Self-repair: a security update needs a person" \
+            --body "The weekly self-repair found security fixes, but a check failed with them, so nothing was saved. Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

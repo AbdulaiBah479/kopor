@@ -1,27 +1,22 @@
 // Builds Kopor's Krio and Nigerian Pidgin language pack (supabase/functions/_shared/lang/) from open sources whose
 // licences allow commercial use. The AI is shown the few entries that match each message (see _shared/lang.ts).
-//   node tools/build-langpack.mjs            (downloads the sources once into the system temp folder)
+//   node tools/build-langpack.mjs            (downloads the sources each run, in memory only)
 // Sources and licences: supabase/functions/_shared/lang/README.md
 import fs from 'node:fs';
-import path from 'node:path';
 import { build } from 'esbuild';
 
 const OUT = 'supabase/functions/_shared/lang';
-// A private cache inside the project (not the shared temp folder, where another program could swap the files).
-const CACHE = path.resolve('.cache', 'langdata');
-fs.mkdirSync(CACHE, { recursive: true, mode: 0o700 });
 const UA = { 'User-Agent': 'KoporLangPack/1.0 (https://github.com/AbdulaiBah479/kopor)' };
 
+// Downloads are kept in memory only while the tool runs (it runs rarely; nothing from the web is saved as is).
+const memo = new Map();
 async function cached(name, url, as = 'text') {
-  const f = path.join(CACHE, name);
-  // Read the cached copy if there is one (no separate "does it exist" check that could race), else download it.
-  let s;
-  try { s = fs.readFileSync(f, 'utf8'); } catch {
+  if (!memo.has(name)) {
     const r = await fetch(url, { headers: UA });
     if (!r.ok) throw new Error(`${url}: ${r.status}`);
-    s = await r.text();
-    fs.writeFileSync(f, s, { mode: 0o600 });
+    memo.set(name, await r.text());
   }
+  const s = memo.get(name);
   return as === 'json' ? JSON.parse(s) : s;
 }
 
@@ -79,8 +74,6 @@ async function krioStories() {
 /** Wiktionary entries for one language: [word, first meanings]. */
 async function wiktionary(cat, section) {
   const api = (q) => fetch('https://en.wiktionary.org/w/api.php?format=json&formatversion=2&' + q, { headers: UA }).then((r) => r.json());
-  const file = path.join(CACHE, `wikt-${cat}.json`);
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* not cached yet: build it */ }
   const titles = (await api(`action=query&list=categorymembers&cmtitle=Category:${cat}&cmlimit=500`)).query.categorymembers.map((m) => m.title);
   const strip = (s) => s.replace(/\{\{(?:l|m|w|lb|gloss|q|qualifier|i)\|[^|}]*\|([^|}]*)[^}]*\}\}/g, '$1').replace(/\{\{[^}]*\}\}/g, '')
     .replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, '$1').replace(/'''?/g, '');
@@ -95,7 +88,6 @@ async function wiktionary(cat, section) {
       if (defs.length) out.push([p.title, defs.join('; ').slice(0, 160)]);
     }
   }
-  fs.writeFileSync(file, JSON.stringify(out), { mode: 0o600 });
   return out;
 }
 

@@ -102,6 +102,12 @@
     },
     "jspdf": {
       "dompurify": "^3.5.1"
+    },
+    "workbox-build": {
+      "glob": "^14.0.7"
+    },
+    "rimraf": {
+      "glob": "^14.0.7"
     }
   },
   "author": "Abdulai Bah <babdulai225.2@gmail.com>"

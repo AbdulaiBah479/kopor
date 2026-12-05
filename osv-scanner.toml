@@ -12,39 +12,3 @@ reason = "Fixed in xlsx 0.19.3; Kopor uses 0.20.3 from cdn.sheetjs.com"
 id = "GHSA-5pgg-2g8v-p4x9"
 ignoreUntil = 2027-04-14
 reason = "Fixed in xlsx 0.20.2; Kopor uses 0.20.3 from cdn.sheetjs.com"
-
-# deepmerge is used only while building the app (vite-plugin-pwa -> workbox-build -> @rollup/plugin-node-resolve),
-# on our own build config, never on data from users, and it is not shipped in the app. No fixed version exists yet;
-# re-check by the date below and update as soon as a fix is published.
-[[IgnoredVulns]]
-id = "GHSA-gcqx-w48m-w2h4"
-ignoreUntil = 2027-01-31
-reason = "Build-time only (workbox-build); not in the shipped app; no fixed version published yet"
-
-# glob and minimatch are used only by build and lint tools (rimraf in @capacitor/cli, typescript-eslint, workbox-build)
-# on our own file names, never on data from users, and they are not shipped in the app. The fixes are new major
-# versions those tools do not accept yet; re-check by the date below.
-[[IgnoredVulns]]
-id = "GHSA-3g3m-2fjr-6pw4"
-ignoreUntil = 2027-02-28
-reason = "glob: build/lint tools only, on our own file names; not in the shipped app; parents do not accept the fixed major yet"
-
-[[IgnoredVulns]]
-id = "GHSA-g3hv-75wg-m249"
-ignoreUntil = 2027-02-28
-reason = "minimatch: build/lint tools only, on our own file patterns; not in the shipped app; parents do not accept the fixed major yet"
-
-[[IgnoredVulns]]
-id = "GHSA-c6wh-w8c3-cv3g"
-ignoreUntil = 2027-02-28
-reason = "glob: build/lint tools only (workbox-build, rimraf), on our own file names; not in the shipped app; forcing glob 14 under workbox-build broke the offline precache (tested 2026-11-20)"
-
-[[IgnoredVulns]]
-id = "GHSA-qxr8-q827-836c"
-ignoreUntil = 2027-02-28
-reason = "glob: build/lint tools only, on our own file names; not in the shipped app; parents do not accept the fixed major yet"
-
-[[IgnoredVulns]]
-id = "GHSA-c859-jr93-m5j4"
-ignoreUntil = 2027-02-28
-reason = "minimatch 10 inside glob 11 (workbox-build): build tool only, on our own file patterns; not in the shipped app; the fix is minimatch 11, which glob 11 does not accept"
