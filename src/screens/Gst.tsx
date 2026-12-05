@@ -1,6 +1,7 @@
 // Monthly GST report for the NRA: what to copy into the GST return, as text to share or an Excel file to keep.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { tx } from '@/lib/tx';
 import { Link } from 'react-router-dom';
 import { useBook } from '@/state/app';
 import { useOverlay } from '@/ui/overlay';
@@ -33,7 +34,7 @@ export function Gst() {
     ...rows.map(([k, v]) => `${k}: ${formatMoney(v)}`), '', `${t(g.net >= 0 ? 'gst.toPay' : 'gst.credit')}: ${formatMoney(Math.abs(g.net))}`,
   ].filter((l, i, a) => l || a[i - 1]).join('\n');
   const excel = async () => {
-    try { const blob = await gstWorkbook(g, t); await shareFile(blob, `kopor-gst-${month}.xlsx`, t('gst.title')); } catch (e) { fail(e); }
+    try { const blob = await gstWorkbook(g, tx(t)); await shareFile(blob, `kopor-gst-${month}.xlsx`, t('gst.title')); } catch (e) { fail(e); }
   };
   return (
     <Page title={t('gst.title')} sub={t('gst.sub')} back="/more">

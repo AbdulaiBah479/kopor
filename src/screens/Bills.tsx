@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { tx } from '@/lib/tx';
 import { useApp, useBook } from '@/state/app';
 import { useOverlay } from '@/ui/overlay';
 import { Page } from '@/ui/Shell';
@@ -33,7 +34,7 @@ export function Bills() {
           {plan.dues.map((d) => <DueRow key={`${d.bill.id}-${d.due}`} d={d} />)}
           {plan.suppliers.map((x) => (
             <div key={x.contact.id} className="item">
-              <div className="main"><div className="t">{x.contact.name}</div><div className={`s${x.late ? ' bad' : ''}`}>{t('bills.supplier')} · {when(t, x.due!)}</div></div>
+              <div className="main"><div className="t">{x.contact.name}</div><div className={`s${x.late ? ' bad' : ''}`}>{t('bills.supplier')} · {when(tx(t), x.due!)}</div></div>
               <div className="amt num">{formatMoney(x.owed)}</div>
             </div>
           ))}
@@ -46,7 +47,7 @@ export function Bills() {
             {bills.map((b) => (
               <button key={b.id} type="button" className="item" style={{ width: '100%', border: 0, textAlign: 'left', font: 'inherit' }} data-testid="bill"
                 onClick={() => can('business') && openSheet(b.name, <BillSheet bill={b} />)}>
-                <div className="main"><div className="t">{b.name}</div><div className="s">{every(t, b)}</div></div>
+                <div className="main"><div className="t">{b.name}</div><div className="s">{every(tx(t), b)}</div></div>
                 <div className="amt num">{formatMoney(b.amount)}</div>
               </button>
             ))}
@@ -85,7 +86,7 @@ function DueRow({ d }: { d: Due }) {
   const { toast, fail } = useOverlay();
   return (
     <div className="item" data-testid="bill-due" data-bill={d.bill.name}>
-      <div className="main"><div className="t">{d.bill.name}</div><div className={`s${d.late ? ' bad' : ''}`}>{when(t, d.due)}</div></div>
+      <div className="main"><div className="t">{d.bill.name}</div><div className={`s${d.late ? ' bad' : ''}`}>{when(tx(t), d.due)}</div></div>
       <div className="amt num">{formatMoney(d.bill.amount)}</div>
       {can('business') && d.due <= today() && (
         <button type="button" className="btn sm get" data-testid="pay-bill" onClick={async () => {

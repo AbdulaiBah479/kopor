@@ -11,13 +11,16 @@ on:
     - cron: '0 5 * * 0' # Sundays: complete pending proofs
   workflow_dispatch:
 
+# Read-only by default; the one job that needs more asks for it below.
 permissions:
-  contents: write # to keep the proofs on a release
+  contents: read
 
 concurrency: { group: proof, cancel-in-progress: false }
 
 jobs:
   stamp:
+    permissions:
+      contents: write # to keep the proofs on a release
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}

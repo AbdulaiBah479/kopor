@@ -54,4 +54,11 @@ export async function unseal(sealed: string) {
 
 export const nowMs = () => Date.now();
 export const today = () => new Date().toISOString().slice(0, 10);
+/** A random whole number from 0 to max-1, every value equally likely (redraws the rare values that would bias it). */
+export function randomInt(max: number): number {
+  const limit = Math.floor(0x1_0000_0000 / max) * max;
+  const buf = new Uint32Array(1);
+  do crypto.getRandomValues(buf); while (buf[0]! >= limit);
+  return buf[0]! % max;
+}
 export const randomSecret = (n = 32) => b64(crypto.getRandomValues(new Uint8Array(n))).replace(/[^a-zA-Z0-9]/g, '').slice(0, 48);

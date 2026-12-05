@@ -2,6 +2,7 @@ import { setRepeat } from '@/domain/repeat';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { tx } from '@/lib/tx';
 import { useApp, useBook } from '@/state/app';
 import { useOverlay } from '@/ui/overlay';
 import { Page } from '@/ui/Shell';
@@ -133,7 +134,7 @@ export function InvoiceDetail() {
         <ActionButton icon="download" label={t('export.pdf')} testId="invoice-pdf" run={async () => {
           try {
             const { invoicePdf } = await import('@/features/pdf');
-            await shareFile(invoicePdf(book, inv, t, loc), `${inv.number}.pdf`, inv.number);
+            await shareFile(invoicePdf(book, inv, tx(t), loc), `${inv.number}.pdf`, inv.number);
           } catch (e) { fail(e); }
         }} />
       </div>
@@ -142,7 +143,7 @@ export function InvoiceDetail() {
         <ActionButton icon="print" label={t('printer.print')} run={async () => {
           try {
             const p = await import('@/features/printer');
-            await p.printBytes(p.receiptBytes(book, { invoice: inv }, t, (await p.getPrinter()).width));
+            await p.printBytes(p.receiptBytes(book, { invoice: inv }, tx(t), (await p.getPrinter()).width));
             toast(t('printer.sent'));
           } catch (e) { fail(e); }
         }} />

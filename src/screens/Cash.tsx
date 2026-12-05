@@ -4,6 +4,7 @@ import { budgetStatus } from '@/domain/budgets';
 import { JarsSheet, jarShares } from '@/ui/Jars';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { tx } from '@/lib/tx';
 import { receiptCode, receiptLink, receiptMessage } from '@/domain/receipt';
 import { APP_URL } from '@/lib/links';
 
@@ -244,7 +245,7 @@ function TxnSheet({ txn }: { txn: Txn }) {
     try {
       const p = await import('@/features/printer');
       const settings = await p.getPrinter();
-      await p.printBytes(p.receiptBytes(book, { txn }, t, settings.width));
+      await p.printBytes(p.receiptBytes(book, { txn }, tx(t), settings.width));
       toast(t('printer.sent'));
     } catch (e) { fail(e); }
   };
@@ -263,7 +264,7 @@ function TxnSheet({ txn }: { txn: Txn }) {
       {txn.type === 'in' && (() => {
         // A receipt anyone can check: its code, and a message with the check link for the customer.
         const phone = txn.contact_id ? book.contacts.find((c) => c.id === txn.contact_id)?.phone : '';
-        const msg = receiptMessage(t, book.org.name, txn, (n) => formatMoney(n), receiptLink(APP_URL, txn.id));
+        const msg = receiptMessage(tx(t), book.org.name, txn, (n) => formatMoney(n), receiptLink(APP_URL, txn.id));
         return (
           <>
             <div className="small muted num" data-testid="receipt-code">{t('rcpt.code')}: {receiptCode(txn.id)}</div>

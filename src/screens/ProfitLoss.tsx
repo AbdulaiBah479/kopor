@@ -1,6 +1,7 @@
 // Profit & loss statement screen (Health → Profit & loss, More, Cash book). Shareable as a PDF.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { tx } from '@/lib/tx';
 import { useApp, useBook } from '@/state/app';
 import { useOverlay } from '@/ui/overlay';
 import { Page } from '@/ui/Shell';
@@ -78,7 +79,7 @@ export function ProfitLoss() {
       <ActionButton icon="download" label={t('export.pdf')} className="btn primary block" testId="pnl-pdf" run={async () => {
         try {
           const { pnlPdf } = await import('@/features/pdf');
-          await shareFile(pnlPdf(book, from, to, t, i18n.language === 'fr' ? 'fr-FR' : 'en-GB'), `kopor-profit-loss-${from}-${to}.pdf`, t('pnl.title'));
+          await shareFile(pnlPdf(book, from, to, tx(t), i18n.language === 'fr' ? 'fr-FR' : 'en-GB'), `kopor-profit-loss-${from}-${to}.pdf`, t('pnl.title'));
         } catch (e) { fail(e); }
       }} />
     </Page>

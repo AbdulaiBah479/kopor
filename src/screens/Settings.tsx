@@ -5,6 +5,7 @@ import { SmsCard } from './SmsCard';
 import { canSpeak } from '@/lib/speak';
 import { lazyRetry } from '@/ui/lazy';
 import { useTranslation } from 'react-i18next';
+import { tx } from '@/lib/tx';
 import { useApp, useBook, useLocalOrgs } from '@/state/app';
 import { useOverlay } from '@/ui/overlay';
 import { Page } from '@/ui/Shell';
@@ -112,7 +113,7 @@ function PrinterCard() {
       <ActionButton icon="print" label={t('printer.test')} run={async () => {
         try {
           const m = await import('@/features/printer');
-          await m.printBytes(m.receiptBytes(book, { txn: { items: [{ product_id: null, name: 'Test', qty: 1, price: 100, cost: 0 }], amount: 100, method: 'cash', date: new Date().toISOString().slice(0, 10), category: 'sale', note: '' } as never }, t, p.width));
+          await m.printBytes(m.receiptBytes(book, { txn: { items: [{ product_id: null, name: 'Test', qty: 1, price: 100, cost: 0 }], amount: 100, method: 'cash', date: new Date().toISOString().slice(0, 10), category: 'sale', note: '' } as never }, tx(t), p.width));
           toast(t('printer.sent'));
         } catch (e) { fail(e); }
       }} />

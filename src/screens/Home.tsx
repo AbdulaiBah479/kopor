@@ -123,15 +123,9 @@ export function Home() {
         <Link className="icon-btn" to="/settings" aria-label={t('settings.title')}><Icon name="sliders" size={22} /></Link>
       </>}>
       <UpdateCard />
-      <Announcements />
       {can('reports') && unseenAlerts > 0 && (
         <Link to="/watch" className="alert bad" data-testid="alert-banner"><Icon name="alert" /><div><b>{t('watch.alert.banner', { count: unseenAlerts })}</b><br />{t('watch.alert.bannerHelp')}</div></Link>
       )}
-      {can('reports') && <TodayCard book={book} unseenAlerts={unseenAlerts} />}
-      {can('business') && <BillsCard book={book} />}
-      <TargetCard book={book} />
-      {member?.role === 'owner' && <WeekCard book={book} />}
-      {can('reports') && <MoneyNow book={book} />}
       {canPickBranch && (
         <select className="input" aria-label={t('home.branch')} value={session?.branchId ?? ''}
           onChange={(e) => switchSession({ ...session!, branchId: e.target.value || null })}>
@@ -177,7 +171,14 @@ export function Home() {
         </div>
       )}
 
+      {/* Below the money and the buttons (as in Vult and Flot): what to do today, then the rest. */}
+      {can('reports') && <TodayCard book={book} unseenAlerts={unseenAlerts} />}
       {member?.role === 'owner' && <StartChecklist book={book} memberId={member.id} />}
+      {can('business') && <BillsCard book={book} />}
+      <TargetCard book={book} />
+      <Announcements />
+      {member?.role === 'owner' && <WeekCard book={book} />}
+      {can('reports') && <MoneyNow book={book} />}
       {can('stock') && <SeasonCard book={book} />}
       {tips.length > 0 && (
         <section className="carousel" aria-label={t('home.insights')} data-tour="insights">

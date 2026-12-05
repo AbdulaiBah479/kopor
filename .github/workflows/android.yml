@@ -14,13 +14,16 @@ concurrency:
   group: android
   cancel-in-progress: true
 
+# Read-only by default; the one job that needs more asks for it below.
 permissions:
-  contents: write # to publish the test APK to the public "test-latest" download
-  id-token: write # to sign the APK's build record (Sigstore, through GitHub)
-  attestations: write
+  contents: read
 
 jobs:
   android:
+    permissions:
+      contents: write # to publish the test APK to the public "test-latest" download
+      id-token: write # to sign the APK's build record (Sigstore, through GitHub)
+      attestations: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

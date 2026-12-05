@@ -13,3 +13,4 @@ v1/screenshots
 tests/e2e/.cache
 *.tsbuildinfo
 deno.lock
+.cache/

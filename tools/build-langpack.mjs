@@ -3,13 +3,13 @@
 //   node tools/build-langpack.mjs            (downloads the sources once into the system temp folder)
 // Sources and licences: supabase/functions/_shared/lang/README.md
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { build } from 'esbuild';
 
 const OUT = 'supabase/functions/_shared/lang';
-const CACHE = path.join(os.tmpdir(), 'kopor-langdata');
-fs.mkdirSync(CACHE, { recursive: true });
+// A private cache inside the project (not the shared temp folder, where another program could swap the files).
+const CACHE = path.resolve('.cache', 'langdata');
+fs.mkdirSync(CACHE, { recursive: true, mode: 0o700 });
 const UA = { 'User-Agent': 'KoporLangPack/1.0 (https://github.com/AbdulaiBah479/kopor)' };
 
 async function cached(name, url, as = 'text') {
@@ -80,8 +80,10 @@ async function wiktionary(cat, section) {
   const file = path.join(CACHE, `wikt-${cat}.json`);
   if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, 'utf8'));
   const titles = (await api(`action=query&list=categorymembers&cmtitle=Category:${cat}&cmlimit=500`)).query.categorymembers.map((m) => m.title);
-  const clean = (s) => s.replace(/\{\{(?:l|m|w|lb|gloss|q|qualifier|i)\|[^|}]*\|([^|}]*)[^}]*\}\}/g, '$1').replace(/\{\{[^}]*\}\}/g, '')
-    .replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, '$1').replace(/'''?/g, '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  const strip = (s) => s.replace(/\{\{(?:l|m|w|lb|gloss|q|qualifier|i)\|[^|}]*\|([^|}]*)[^}]*\}\}/g, '$1').replace(/\{\{[^}]*\}\}/g, '')
+    .replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, '$1').replace(/'''?/g, '');
+  const noTags = (s) => { let t = s, prev; do { prev = t; t = t.replace(/<[^<>]*>/g, ''); } while (t !== prev); return t.replace(/[<>]/g, ''); };
+  const clean = (s) => noTags(strip(s)).replace(/\s+/g, ' ').trim();
   const out = [];
   for (let i = 0; i < titles.length; i += 40) {
     const j = await api('action=query&prop=revisions&rvprop=content&rvslots=main&titles=' + encodeURIComponent(titles.slice(i, i + 40).join('|')));

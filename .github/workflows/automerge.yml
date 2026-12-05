@@ -3,12 +3,15 @@ name: Auto-merge safe updates
 # Major updates are never auto-merged (Dependabot is also told to skip them).
 on: pull_request
 
+# Read-only by default; the one job that needs more asks for it below.
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 jobs:
   automerge:
+    permissions:
+      contents: write
+      pull-requests: write
     if: github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:

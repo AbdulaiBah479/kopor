@@ -12,7 +12,7 @@ const test = async (name, fn) => {
   catch (e) { console.log('✗', name, '\n   ', e.message); process.exitCode = 1; }
   finally { await q('reset role'); }
 };
-const rejects = async (p, re) => { try { await p; } catch (e) { if (re && !re.test(e.message)) throw new Error(`wrong error: ${e.message}`); return; } throw new Error('expected an error'); };
+const rejects = async (p, re, label = '') => { try { await p; } catch (e) { if (re && !re.test(e.message)) throw new Error(`${label} wrong error: ${e.message}`.trim()); return; } throw new Error(`${label} expected an error`.trim()); };
 
 // --- Supabase-compatible auth stub ---
 await db.exec(`

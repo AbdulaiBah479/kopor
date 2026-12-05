@@ -1,5 +1,6 @@
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { tx } from '@/lib/tx';
 import { useApp, useBook } from '@/state/app';
 import { Page } from '@/ui/Shell';
 import { Icon } from '@/ui/Icon';
@@ -46,7 +47,7 @@ export function Health() {
           <div key={p.key} className="stack" style={{ gap: 4 }}>
             <div className="row between"><b>{t(`health.parts.${p.key}`)}</b><span className="num small">{Math.round(p.score)} / {p.max}</span></div>
             <div className="meter"><i style={{ width: `${(p.score / p.max) * 100}%` }} /></div>
-            <div className="small muted">{tip(t, p)}</div>
+            <div className="small muted">{tip(tx(t), p)}</div>
           </div>
         ))}
       </div>
@@ -104,7 +105,7 @@ export function Report() {
       </div>
       <div className="btn-row no-print">
         <ActionButton icon="download" label={t('export.pdf')} className="btn primary" testId="report-pdf" run={async () => {
-          try { const { reportPdf } = await import('@/features/pdf'); await shareFile(reportPdf(book, t, loc), `kopor-report-${now}.pdf`, t('health.reportTitle')); } catch (e) { fail(e); }
+          try { const { reportPdf } = await import('@/features/pdf'); await shareFile(reportPdf(book, tx(t), loc), `kopor-report-${now}.pdf`, t('health.reportTitle')); } catch (e) { fail(e); }
         }} />
         <button className="btn" onClick={() => window.print()}><Icon name="print" size={18} /> {t('common.print')}</button>
       </div>

@@ -6,7 +6,7 @@
 //   { action: 'check', code }   -> { verified } (5 wrong tries end the code)
 // Secrets: SMS_GATEWAY_USER, SMS_GATEWAY_PASS (from the app's Cloud server screen), optional SMS_GATEWAY_URL.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.46.1';
-import { admin, cors, env, HttpError, json } from '../_shared/util.ts';
+import { admin, cors, env, HttpError, json, randomInt } from '../_shared/util.ts';
 
 const CODE_MINUTES = 10, MAX_TRIES = 5, PER_HOUR = 3, PER_DAY = 5;
 const available = () => !!Deno.env.get('SMS_GATEWAY_USER') && !!Deno.env.get('SMS_GATEWAY_PASS');
@@ -62,7 +62,7 @@ Deno.serve(async (req) => {
         if (sentToday >= PER_DAY) throw new HttpError(429, 'Too many codes today. Try again tomorrow.');
         if (sentHour >= PER_HOUR) throw new HttpError(429, 'Too many codes. Try again in an hour.');
         if (row?.last_sent && now.getTime() - new Date(row.last_sent).getTime() < 60_000) throw new HttpError(429, 'Wait a minute before asking for another code.');
-        const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, '0');
+        const code = String(randomInt(1_000_000)).padStart(6, '0'); // every code equally likely
         await sendSms(phone, `Kopor code: ${code}. It works for ${CODE_MINUTES} minutes. Never share it: Kopor will never ask you for it.`);
         const { error } = await db.from('phone_checks').upsert({
           user_id: u.user.id, code_hash: await hash(code, u.user.id), expires_at: new Date(now.getTime() + CODE_MINUTES * 60_000).toISOString(),
