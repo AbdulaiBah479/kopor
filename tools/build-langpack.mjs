@@ -14,12 +14,14 @@ const UA = { 'User-Agent': 'KoporLangPack/1.0 (https://github.com/AbdulaiBah479/
 
 async function cached(name, url, as = 'text') {
   const f = path.join(CACHE, name);
-  if (!fs.existsSync(f)) {
+  // Read the cached copy if there is one (no separate "does it exist" check that could race), else download it.
+  let s;
+  try { s = fs.readFileSync(f, 'utf8'); } catch {
     const r = await fetch(url, { headers: UA });
     if (!r.ok) throw new Error(`${url}: ${r.status}`);
-    fs.writeFileSync(f, await r.text());
+    s = await r.text();
+    fs.writeFileSync(f, s, { mode: 0o600 });
   }
-  const s = fs.readFileSync(f, 'utf8');
   return as === 'json' ? JSON.parse(s) : s;
 }
 
@@ -78,7 +80,7 @@ async function krioStories() {
 async function wiktionary(cat, section) {
   const api = (q) => fetch('https://en.wiktionary.org/w/api.php?format=json&formatversion=2&' + q, { headers: UA }).then((r) => r.json());
   const file = path.join(CACHE, `wikt-${cat}.json`);
-  if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, 'utf8'));
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* not cached yet: build it */ }
   const titles = (await api(`action=query&list=categorymembers&cmtitle=Category:${cat}&cmlimit=500`)).query.categorymembers.map((m) => m.title);
   const strip = (s) => s.replace(/\{\{(?:l|m|w|lb|gloss|q|qualifier|i)\|[^|}]*\|([^|}]*)[^}]*\}\}/g, '$1').replace(/\{\{[^}]*\}\}/g, '')
     .replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, '$1').replace(/'''?/g, '');
@@ -93,7 +95,7 @@ async function wiktionary(cat, section) {
       if (defs.length) out.push([p.title, defs.join('; ').slice(0, 160)]);
     }
   }
-  fs.writeFileSync(file, JSON.stringify(out));
+  fs.writeFileSync(file, JSON.stringify(out), { mode: 0o600 });
   return out;
 }
 
