@@ -42,6 +42,16 @@ The tester confirmed airplane mode on and Wi-Fi off. After closing Kopor from Re
 
 Next: restore connectivity, reopen the same seven-day view and check for exactly one matching entry and unchanged sales before making further edits. A local demo does not establish cloud sync.
 
+#### 2026-12-18 | A17 voice delay and category feedback
+
+The tester reported about three minutes for “Mohamed dɔn pe tri tawzin” and saw a choice of categories. No stage timings or screenshot were available. Transcription appeared, but the exact amount, suggested action and save status on the phone were not independently verified. The expected action is Payment received for Le 3,000 if Mohamed paid a debt. Tapping a category can save a record. Leave practice entries unsaved.
+
+Build 124 waited for all listeners, then correction and interpretation. This is a possible contributor, not a measured root cause. The new local candidate 1547a87 on fix/voice-preview-latency limits listener collection to 15 seconds and the client speech request to 22 seconds. These are stage limits, not an end-to-end guarantee. Clear matching repayments with a unique contact use the local parser. Other phrases retain correction and interpretation with 3 and 5 second request budgets respectively. The suggested category is visibly labeled. Late alternative transcripts can be missed. Review amounts before saving.
+
+Local checks passed: 269 unit tests, app and server type checks, lint, knip, build and size. After building, run node tests/e2e/voice-speed.mjs. With mocked speech the browser displayed Mohamed Bangura, Le 3,000 and Payment received using one speech request and zero follow-up AI calls. No live phone speedup is established. The installed APK and deployed backend remain unchanged.
+
+Retest the candidate on a demo account with the matching backend. Time from tapping stop to visible words and separately to the payment preview. Repeat three times, record connection type, check names, amounts and action, then cancel. Include an ambiguous name and a slow connection.
+
 ### Repeatable device check
 
 1. Use a test phone, unlock it and connect a data cable. On Samsung, open Settings → About phone → Software information, tap Build number seven times, then enable USB debugging under Developer options. Approve only the trusted PC. Confirm `adb devices` reports `device`. For `offline`, reconnect and authorize again. Do not confuse USB debugging status with app internet access.
