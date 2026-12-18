@@ -1,5 +1,7 @@
 # Running Kopor after launch
 
+See the [pilot and release log](PILOT-LOG.md) for verified builds, device tests and the next session checklist.
+
 This is the owner's manual for the Kopor service: how it works, what you control, and what to do day to day.
 
 ## How Kopor works, in plain words
