@@ -78,12 +78,36 @@ try {
     await b.getByTestId('sale-form').locator('summary').click();
     await b.getByTestId('sale-form').locator('[name=note]').fill('Cloud test sale');
     await b.getByTestId('sale-form').getByRole('button', { name: /Save sale/ }).click();
-    await b.goto(BASE + '#/account');
-    await b.getByRole('button', { name: 'Sync now' }).click();
-    await b.waitForTimeout(4000);
-    await a.goto(BASE + '#/account');
-    await a.getByRole('button', { name: 'Sync now' }).click();
-    await a.waitForTimeout(4000);
+    await b.getByText('Cloud test sale').first().waitFor();
+    // A sync already in progress can finish without this sale. Retry until each
+    // phone has exactly one server-confirmed copy, even on a slow connection.
+    for (const [phone, phase] of [[b, 'upload'], [a, 'download']]) {
+      await phone.goto(BASE + '#/account');
+      const deadline = Date.now() + 120_000;
+      for (let poll = 0; ; poll++) {
+        if (poll % 6 === 0) await phone.getByRole('button', { name: 'Sync now' }).click();
+        const confirmed = await phone.evaluate(async () => {
+          const db = await new Promise((resolve, reject) => {
+            const req = indexedDB.open('kopor2');
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+          });
+          try {
+            const rows = await new Promise((resolve, reject) => {
+              const req = db.transaction('transactions').objectStore('transactions').getAll();
+              req.onsuccess = () => resolve(req.result);
+              req.onerror = () => reject(req.error);
+            });
+            const sales = rows.filter((row) => row.note === 'Cloud test sale');
+            if (sales.length > 1) throw new Error('Duplicate cloud test sale');
+            return sales.length === 1 && sales[0].amount === 77700 && sales[0].dirty === 0;
+          } finally { db.close(); }
+        });
+        if (confirmed) { console.log(phase, 'confirmed'); break; }
+        await phone.waitForTimeout(2000);
+        if (Date.now() >= deadline) throw new Error('Sale sync timed out during ' + phase);
+      }
+    }
     await a.goto(BASE + '#/cash');
     await a.getByText('Cloud test sale').first().waitFor({ timeout: 60000 });
   });
