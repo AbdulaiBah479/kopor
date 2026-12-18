@@ -30,6 +30,12 @@ The [sync test follow-up ffaee60](https://github.com/AbdulaiBah479/kopor/commit/
 - The tester reported opening the demo. ADB then reported offline. Windows still saw the USB interface. Restarting ADB alone did not immediately restore access. An earlier screenshot is insufficient to confirm the current screen.
 - Blocked after the install check. ADB reconnect returned no device. The physical sale, persistence and voice checks are pending. No trial sale was entered by the assistant on the phone.
 
+#### 2026-12-18 | A17 reconnect and sale verification
+
+ADB reconnected. The tester reported saving the sale. The Cash Book showed one Le 50 cash sale under Today with a quantity of one. The receipt confirmed the payment method, date and amount. The item label appeared instead of the suggested trial note. We did not capture a pre-sale total, so the exact increase remains unverified.
+
+Post-save baseline for the same seven-day filter on the same day: sales Le 5,933, expenses Le 4,305, profit Le 1,628. After restarting offline, check for one matching entry and unchanged totals. Do not enter the sale again.
+
 ### Repeatable device check
 
 1. Use a test phone, unlock it and connect a data cable. On Samsung, open Settings → About phone → Software information, tap Build number seven times, then enable USB debugging under Developer options. Approve only the trusted PC. Confirm `adb devices` reports `device`. For `offline`, reconnect and authorize again. Do not confuse USB debugging status with app internet access.
