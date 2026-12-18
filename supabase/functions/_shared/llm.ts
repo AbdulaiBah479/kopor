@@ -2,6 +2,7 @@
 // down or retired, the next one answers. Providers are enabled simply by adding their key as a secret.
 // (Free tiers listed in github.com/cheahjs/free-llm-api-resources.)
 
+import { collectSpeech } from './collectSpeech.ts';
 import { hasAmount, krioWords } from './amount.ts';
 
 type Msg = { role: string; content: unknown };
@@ -137,7 +138,8 @@ export async function transcribe(file: File, lang: string, hints = ''): Promise<
   const second = geminiListen(file, lang, hints).catch(() => null);
   const first = whisper(file, lang).catch((e) => { console.error('STT whisper', e); return null; });
   const third = krioListen(file, lang);
-  const [w, alt, krio] = await Promise.all([first, second, third]);
+  const [w, alt, krio] = await collectSpeech(first, second, third,
+    (text) => hasAmount(text) && (lang === 'kri' || krioWords(text) >= 2));
   const k = krio ? { krio } : {};
   // Krio: Whisper only knows English and guesses English words; Gemini writes Krio well. So when the speech is Krio
   // (the app is in Krio, or Gemini's version is clearly Krio) Gemini's version leads and Whisper's is the backup.

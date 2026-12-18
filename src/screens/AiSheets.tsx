@@ -7,7 +7,7 @@ import { useApp, useBook } from '@/state/app';
 import { haptic, useOverlay } from '@/ui/overlay';
 import { Icon } from '@/ui/Icon';
 import { formatMoney } from '@/lib/money';
-import { parseLocal, type Parsed } from '@/ai/parser';
+import { clearRepayment, parseLocal, type Parsed } from '@/ai/parser';
 import { aiAvailable, aiParse, fixTranscript, scanReceipt, identifyItem, type ScanResult, type ItemGuess } from '@/ai/assistant';
 import { bestMatch, matchProduct } from '@/lib/fuzzy';
 import { BrowserSpeech, canRecord, startRecording, transcribe, voiceErrorKey, type Recording } from '@/ai/voice';
@@ -58,12 +58,12 @@ export function VoiceSheet() {
     return () => clearInterval(id);
   }, [voice]);
 
-  const understand = async (input = text) => {
+  const understand = async (input = text, local: Parsed | null = null) => {
     if (!input.trim()) return;
     setBusy(true);
     const known = { contacts: book.contacts.map((c) => c.name), products: book.products.map((p) => p.name) };
-    let r: Parsed | null = null;
-    if (smart && navigator.onLine) { try { r = await aiParse(input, book); } catch { /* the offline parser below always works */ } }
+    let r = local;
+    if (!r && smart && navigator.onLine) { try { r = await aiParse(input, book); } catch { /* the offline parser below always works */ } }
     r ??= parseLocal(input, known);
     // Map what was heard to the real customer and product, forgiving spelling and hearing slips.
     const c = r.name && (findByName(book.contacts, r.name) ?? book.contacts.find((x) => x.name === bestMatch(r!.name, book.contacts.map((y) => y.name))));
@@ -107,11 +107,14 @@ export function VoiceSheet() {
       const hints = [...book.contacts.map((c) => c.name), ...book.products.map((p) => p.name)].slice(0, 80).join(', ');
       const { text: first, alt, krio } = await transcribe(await current.stop(), i18n.language, hints);
       const heard = first || alt || krio;
-      const said = heard && smart && navigator.onLine ? await fixTranscript(heard, book, 9000, first ? alt : '', heard === krio ? '' : krio) : heard;
+      if (!heard) throw new Error('voice.tooShort');
+      setText(heard);
+      const local = clearRepayment([first, alt, krio], book.contacts.map((c) => c.name));
+      const said = !local && smart && navigator.onLine ? await fixTranscript(heard, book, 3000, first ? alt : '', heard === krio ? '' : krio) : heard;
       if (!said) throw new Error('voice.tooShort');
       setText(said); setResult(null); setVoice('idle');
       haptic(15);
-      understand(said);
+      understand(said, local);
     } catch (e) {
       setVoice('idle');
       const key = voiceErrorKey(e);
@@ -189,7 +192,7 @@ export function VoiceSheet() {
     <form className="form" ref={formRef} data-testid="voice-form" onSubmit={(e) => { e.preventDefault(); understand(); }}>
       <div className="small muted">{t('ai.speakHelp')}</div>
       <div className="voice-mic" data-autofocus-off>
-        <button type="button" className={`mic-btn ${voice}`} onClick={toggleMic} data-testid="mic"
+        <button type="button" disabled={busy || voice === 'stt'} className={`mic-btn ${voice}`} onClick={toggleMic} data-testid="mic"
           style={{ '--lvl': level } as React.CSSProperties} aria-pressed={voice === 'rec' || voice === 'browser'}
           aria-label={voice === 'rec' || voice === 'browser' ? t('voice.stop') : t('voice.tap')}>
           <Icon name={voice === 'rec' || voice === 'browser' ? 'stop' : 'mic'} size={34} strokeWidth={2.2} />
@@ -202,8 +205,8 @@ export function VoiceSheet() {
         {voiceErr && <div className="alert small" role="alert"><Icon name="alert" /><div>{voiceErr}</div></div>}
       </div>
       <label className="small muted" htmlFor="voice-text">{t('voice.orType')}</label>
-      <textarea id="voice-text" name="text" required value={text} placeholder={t('ai.placeholder')} onChange={(e) => { setText(e.target.value); setResult(null); }} />
-      <div className="chips">{EXAMPLES.map((ex) => <button type="button" key={ex} className="chip" onClick={() => { setText(ex); setResult(null); }}>{ex}</button>)}</div>
+      <textarea id="voice-text" name="text" required readOnly={voice === 'stt' || busy} value={text} placeholder={t('ai.placeholder')} onChange={(e) => { setText(e.target.value); setResult(null); }} />
+      <div className="chips">{EXAMPLES.map((ex) => <button type="button" key={ex} disabled={voice === 'stt' || busy} className="chip" onClick={() => { setText(ex); setResult(null); }}>{ex}</button>)}</div>
       <button className="btn primary block" disabled={busy || voice === 'stt'}><Icon name="spark" size={18} /> {busy ? t('ai.thinking') : t('ai.understand')}</button>
       <div className="small muted">{smart ? t('ai.smartMode') : t('ai.offlineMode')}</div>
       {result && (valid ? (
@@ -215,6 +218,7 @@ export function VoiceSheet() {
           ].filter(Boolean) as [string, string][]).map(([k, v]) => <div key={k} className="row between"><span className="muted">{k}</span><b>{v}</b></div>)}
           {fromPrice && <div className="small muted" data-testid="from-price">{t('ai.fromPrice')}</div>}
           {canSpeak() && <button type="button" className="btn sm ghost" style={{ alignSelf: 'flex-start' }} onClick={() => readBack(result)}><Icon name="mic" size={16} /> {t('simple.hear')}</button>}
+          {result.action !== 'unknown' && <div className="row between" data-testid="ai-suggestion"><span>{t('aix.suggested')}</span><b>{t(`ai.actions.${result.action}`)}</b></div>}
           {/* Ask where it goes: one tap saves it there. The AI's guess is highlighted. */}
           <div className="small"><b>{t('aix.saveAs')}</b> <span className="muted">{t('aix.saveAsHelp')}</span></div>
           <div className="save-as" role="group" aria-label={t('aix.saveAs')}>
