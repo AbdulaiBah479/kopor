@@ -61,6 +61,10 @@ Retest the candidate on a demo account with the matching backend. Time from tapp
 - Same English fixture from the PC, measured from speech request to response. Before deployment one request took 11.838 s. After deployment one non-success response took 21.805 s, followed by four successful responses in 7.170, 7.445, 7.050 and 5.925 s. At least one transcript omitted Orange Money. Always review the payment method. Network conditions varied. This small sample cannot establish device or Krio performance.
 - Retest in the demo with the same phrase. Record time from Stop to text, time from Stop to preview, amount, name, suggested action and whether a record was saved. Check data persistence against the prior demo record separately.
 
+### A17 retest | Passed by tester report
+
+After installation of 2.0.0.125, the tester repeated the Krio repayment exercise and reported a correct preview in “a few seconds,” compared with an estimated three minutes on 124. The expected preview was Mohamed Bangura, Le 3,000, Payment received. Individual fields and timing stages were not independently captured. This is one qualitative device result. It does not establish typical latency or confirm saving a payment. Next measure repeated trials and verify the payment method on a mobile-money sale.
+
 ### Repeatable device check
 
 1. Use a test phone, unlock it and connect a data cable. On Samsung, open Settings → About phone → Software information, tap Build number seven times, then enable USB debugging under Developer options. Approve only the trusted PC. Confirm `adb devices` reports `device`. For `offline`, reconnect and authorize again. Do not confuse USB debugging status with app internet access.
