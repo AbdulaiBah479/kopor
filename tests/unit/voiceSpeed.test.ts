@@ -29,6 +29,17 @@ describe('slow speech providers', () => {
       expect(vi.getTimerCount()).toBe(0);
     } finally { vi.useRealTimers(); }
   });
+  it('includes a delayed alternate inside the grace period', async () => {
+    vi.useFakeTimers();
+    try {
+      const delayed = new Promise<string>((resolve) => setTimeout(() => resolve('Mohamed don pe 300'), 1200));
+      const reply = collectSpeech(stalled, Promise.resolve(heard), delayed, () => true);
+      await vi.advanceTimersByTimeAsync(1500);
+      const [, main, alternate] = await reply;
+      expect(alternate).toBe('Mohamed don pe 300');
+      expect(clearRepayment([main!, alternate!], contacts)).toBeNull();
+    } finally { vi.useRealTimers(); }
+  });
   it('keeps available fallback speech at the deadline', async () => {
     vi.useFakeTimers();
     try {

@@ -104,7 +104,7 @@ const b64 = (bytes: Uint8Array) => { let bin = ''; for (let i = 0; i < bytes.len
  * A second listener: Gemini hears the same recording. Whisper sometimes skips words; Gemini copes well with accents
  * and Krio. The app combines both versions (keeping only words that were really said). Null when not set up or busy.
  */
-async function geminiListen(file: File, lang: string, hints: string): Promise<string | null> {
+async function geminiListen(file: File, lang: string, hints: string, signal: AbortSignal): Promise<string | null> {
   const key = Deno.env.get('GEMINI_API_KEY');
   if (!key) return null;
   const data = b64(new Uint8Array(await file.arrayBuffer()));
@@ -118,13 +118,13 @@ async function geminiListen(file: File, lang: string, hints: string): Promise<st
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
         body: JSON.stringify({ contents: [{ parts: [{ inline_data: { mime_type: (file.type || 'audio/wav').split(';')[0], data } }, { text }] }], generationConfig: { temperature: 0 } }),
-        signal: AbortSignal.timeout(20_000),
+        signal,
       });
-      if (!res.ok) { console.error('STT gemini', model, res.status, (await res.text().catch(() => '')).slice(0, 300)); continue; }
+      if (!res.ok) { if (signal.aborted) return null; console.error('STT gemini', model, res.status, (await res.text().catch(() => '')).slice(0, 300)); continue; }
       const j = await res.json();
       const out = (j.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? '').join('').trim();
       return out || null;
-    } catch (err) { console.error('STT gemini', model, err); }
+    } catch (err) { if (signal.aborted) return null; console.error('STT gemini', model, err); }
   }
   return null;
 }
@@ -135,11 +135,13 @@ async function geminiListen(file: File, lang: string, hints: string): Promise<st
  * listen at the same time. alt = the second version and krio = the Krio listener's, for the app to combine.
  */
 export async function transcribe(file: File, lang: string, hints = ''): Promise<{ text: string; provider: string; alt?: string; krio?: string }> {
-  const second = geminiListen(file, lang, hints).catch(() => null);
-  const first = whisper(file, lang).catch((e) => { console.error('STT whisper', e); return null; });
-  const third = krioListen(file, lang);
+  const pending = new AbortController();
+  const { signal } = pending;
+  const second = geminiListen(file, lang, hints, signal).catch(() => null);
+  const first = whisper(file, lang, signal).catch((e) => { if (!signal.aborted) console.error('STT whisper', e); return null; });
+  const third = krioListen(file, lang, signal);
   const [w, alt, krio] = await collectSpeech(first, second, third,
-    (text) => hasAmount(text) && (lang === 'kri' || krioWords(text) >= 2));
+    (text) => hasAmount(text) && (lang === 'kri' || krioWords(text) >= 2)).finally(() => pending.abort());
   const k = krio ? { krio } : {};
   // Krio: Whisper only knows English and guesses English words; Gemini writes Krio well. So when the speech is Krio
   // (the app is in Krio, or Gemini's version is clearly Krio) Gemini's version leads and Whisper's is the backup.
@@ -154,20 +156,20 @@ export async function transcribe(file: File, lang: string, hints = ''): Promise<
  * The Krio listener on Kopor's free Hugging Face Space (krio-listener/ in this repo). It is free but slow to wake after
  * a quiet spell, so it gets a short time limit and is simply skipped when it is late, asleep or not set up.
  */
-async function krioListen(file: File, lang: string): Promise<string | null> {
+async function krioListen(file: File, lang: string, signal: AbortSignal): Promise<string | null> {
   const url = Deno.env.get('KRIO_LISTENER_URL'), key = Deno.env.get('KRIO_LISTENER_KEY');
   if (!url || !key || file.type !== 'audio/wav' || file.size > 1_300_000) return null;
   try {
     const res = await fetch(`${url.replace(/\/$/, '')}/transcribe?lang=${lang === 'kri' ? 'kri' : 'en'}`, {
-      method: 'POST', headers: { 'x-krio-key': key, 'Content-Type': 'audio/wav' }, body: file, signal: AbortSignal.timeout(12_000),
+      method: 'POST', headers: { 'x-krio-key': key, 'Content-Type': 'audio/wav' }, body: file, signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
     });
     if (!res.ok) { console.error('STT krio', res.status); return null; }
     const text = String((await res.json())?.text ?? '').trim();
     return text || null;
-  } catch (e) { console.error('STT krio', e instanceof Error ? e.name : e); return null; }
+  } catch (e) { if (!signal.aborted) console.error('STT krio', e instanceof Error ? e.name : e); return null; }
 }
 
-async function whisper(file: File, lang: string): Promise<{ text: string; provider: string }> {
+async function whisper(file: File, lang: string, signal: AbortSignal): Promise<{ text: string; provider: string }> {
   // Customer/product names are NOT put in Whisper's prompt: tested live, they made it drop amounts ("360 Leones").
   // Names are matched afterwards instead (Gemini's version, fuzzy matching and the AI correction step in the app).
   const prompt = KRIO_PROMPT;
@@ -186,10 +188,10 @@ async function whisper(file: File, lang: string): Promise<{ text: string; provid
     form.append('response_format', 'json');
     form.append('temperature', '0');
     try {
-      const res = await fetch(`${p.base}/audio/transcriptions`, { method: 'POST', headers: { Authorization: `Bearer ${p.key}` }, body: form, signal: AbortSignal.timeout(30_000) });
+      const res = await fetch(`${p.base}/audio/transcriptions`, { method: 'POST', headers: { Authorization: `Bearer ${p.key}` }, body: form, signal });
       if (!res.ok) { console.error('STT', p.name, model, res.status, await res.text().catch(() => '')); return null; }
       return String((await res.json()).text ?? '').trim();
-    } catch (err) { console.error('STT', p.name, model, err); return null; }
+    } catch (err) { if (signal.aborted) throw err; console.error('STT', p.name, model, err); return null; }
   };
   // Whisper sometimes skips the amount (tested live: the same clip kept "360 Leones" on one try and lost it on the next).
   // The amount is the most important part of a record, so when it is missing, ask once more another way
@@ -213,11 +215,11 @@ async function whisper(file: File, lang: string): Promise<{ text: string; provid
       const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${cfAccount}/ai/run/@cf/openai/whisper-large-v3-turbo`, {
         method: 'POST', headers: { Authorization: `Bearer ${cfToken}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ audio: b64(bytes), language: lang === 'fr' ? 'fr' : 'en', initial_prompt: lang === 'fr' ? undefined : prompt }),
-        signal: AbortSignal.timeout(40_000),
+        signal,
       });
       if (res.ok) { const j = await res.json(); const text = String(j.result?.text ?? '').trim(); if (text) return { text, provider: 'cloudflare' }; }
       else console.error('STT cloudflare', res.status, await res.text().catch(() => ''));
-    } catch (err) { console.error('STT cloudflare', err); }
+    } catch (err) { if (!signal.aborted) console.error('STT cloudflare', err); }
   }
   throw new Error('Voice service is busy. Please type instead.');
 }

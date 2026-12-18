@@ -12,7 +12,7 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "test:db": "node tests/db/rls.test.mjs",
-    "test:e2e": "node tests/e2e/run.mjs",
+    "test:e2e": "node tests/e2e/run.mjs && node tests/e2e/voice-speed.mjs",
     "check": "npm run lint && npm run knip && npm run typecheck && npm run test && npm run test:db && npm run build && npm run size && npm run test:e2e",
     "android:sync": "npm run build && npx cap sync android",
     "test:a11y": "node tools/a11y.mjs",

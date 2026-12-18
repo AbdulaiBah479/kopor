@@ -101,7 +101,7 @@ export async function transcribe(recorded: Blob, lang: string, hints = ''): Prom
   const form = new FormData();
   form.append('file', file); form.append('lang', lang);
   if (hints) form.append('hints', hints.slice(0, 600));
-  const { data, error } = await sb.functions.invoke('ai', { body: form, timeout: 22_000 });
+  const { data, error } = await sb.functions.invoke('ai', { body: form, timeout: 32_000 });
   if (error) {
     const body = await (error as { context?: Response }).context?.json?.().catch(() => null);
     throw new Error(body?.error ?? error.message);
