@@ -65,6 +65,12 @@ Retest the candidate on a demo account with the matching backend. Time from tapp
 
 After installation of 2.0.0.125, the tester repeated the Krio repayment exercise and reported a correct preview in “a few seconds,” compared with an estimated three minutes on 124. The expected preview was Mohamed Bangura, Le 3,000, Payment received. Individual fields and timing stages were not independently captured. This is one qualitative device result. It does not establish typical latency or confirm saving a payment. Next measure repeated trials and verify the payment method on a mobile-money sale.
 
+### A17 rice sale | Orange Money confirmed, quantity differs from test script
+
+The test script requested two bags of rice for Le 500 via Orange Money. The tester reported a slower response than the repayment test and confirmed the payment method was correct. No measured duration is available. The device preview showed Le 500, Orange Money and one Rice 50kg bag. The displayed transcript included “su bag” and “a rayn moni”. The audio was not retained, so the spoken quantity cannot be independently verified. The assistant did not save the entry.
+
+On build 125 source, parseLocal with demo products returned quantity 2, Le 500 and Orange Money for “A sɛl tu bag rɛs fɔ 500 leones, Orange Money.” and the equivalent English sentence using the digit 2. Replaying the displayed wording locally returned quantity 1 and cash. The online preview recovered the payment method. Keep offline fallback and live results separate. Retest with an explicit digit 2 and verify the preview before saving. Avoid interpreting every “su” as two.
+
 ### Repeatable device check
 
 1. Use a test phone, unlock it and connect a data cable. On Samsung, open Settings → About phone → Software information, tap Build number seven times, then enable USB debugging under Developer options. Approve only the trusted PC. Confirm `adb devices` reports `device`. For `offline`, reconnect and authorize again. Do not confuse USB debugging status with app internet access.
