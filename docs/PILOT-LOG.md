@@ -36,6 +36,12 @@ ADB reconnected. The tester reported saving the sale. The Cash Book showed one L
 
 Post-save baseline for the same seven-day filter on the same day: sales Le 5,933, expenses Le 4,305, profit Le 1,628. After restarting offline, check for one matching entry and unchanged totals. Do not enter the sale again.
 
+#### 2026-12-18 | Offline reopen passed on A17 (tester confirmed)
+
+The tester confirmed airplane mode on and Wi-Fi off. After closing Kopor from Recent apps, reopening it and selecting Cash Book → 7 days, the tester confirmed one matching Le 50 cash sale and Le 5,933 in sales. This matches the observed pre-restart baseline. ADB was unavailable during the offline step, so the result is based on the tester's confirmation. This covers persistence of an existing sale through offline reopening. Creation while offline and post-reconnection behavior are separate checks.
+
+Next: restore connectivity, reopen the same seven-day view and check for exactly one matching entry and unchanged sales before making further edits. A local demo does not establish cloud sync.
+
 ### Repeatable device check
 
 1. Use a test phone, unlock it and connect a data cable. On Samsung, open Settings → About phone → Software information, tap Build number seven times, then enable USB debugging under Developer options. Approve only the trusted PC. Confirm `adb devices` reports `device`. For `offline`, reconnect and authorize again. Do not confuse USB debugging status with app internet access.
