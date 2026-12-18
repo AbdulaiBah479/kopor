@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parseLocal } from '@/ai/parser';
 import { keepsMeaning } from '@/ai/assistant';
 
 const book = { contacts: [{ name: 'Aminata Sesay' }, { name: 'Mohamed Bangura' }], products: [{ name: 'Palm oil 4L' }, { name: 'Milk tin' }] } as never;
@@ -34,5 +35,22 @@ describe('AI transcript correction is only accepted when it keeps the meaning', 
   });
   it('rejects a translation or summary', () => {
     expect(keepsMeaning('Spent 200 on transport today for the shop', 'A spɛn 200 fɔ transpɔt', book)).toBe(false);
+  });
+});
+
+describe('Krio voice entry', () => {
+  it.each([
+    ['Mohamed dɔn pe tri tawzin, ɛn tu ɔndrɛd.', 3200],
+    ['Mohamed don pe wan ondred an siksti.', 160],
+    ['Mohamed don pe ninety-five.', 95],
+    ['Mohamed don pe Le 2,500.50.', 2500.5],
+  ] as const)('reads %s', (text, amount) => {
+    expect(parseLocal(text, { contacts: [], products: [] })).toMatchObject({ action: 'payment_received', amount: amount * 100 });
+  });
+  it('rejects an invented quantity and allows a second listener to confirm it', () => {
+    const first = 'Sold 2 milk tin 400 cash';
+    const other = 'Sold 5 milk tin 400 cash';
+    expect(keepsMeaning(first, other, book)).toBe(false);
+    expect(keepsMeaning(first, other, book, other)).toBe(true);
   });
 });

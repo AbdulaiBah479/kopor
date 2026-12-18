@@ -81,6 +81,9 @@ export function keepsMeaning(original: string, fixed: string, book: Pick<Book, '
   const k = krio ? parseLocal(krio, known) : null;
   // Never invent an amount: it must be one a listener heard (when any amount was heard at all).
   const heard = [a.amount, c?.amount ?? 0, k?.amount ?? 0].filter((x) => x > 0);
+  // A corrected product quantity must agree with a listener who identified that product.
+  const quantities = [a, c, k].filter((p) => p && p.item === b.item).map((p) => p?.qty);
+  if (b.item && quantities.length && !quantities.includes(b.qty)) return false;
   if (heard.length && !heard.includes(b.amount)) return false;
   if (!heard.length && b.amount > 0 && !SAID_NUMBER.test(`${original} ${alt} ${krio}`)) return false;   // no number was said at all
   if (a.action !== 'unknown' && b.action !== 'unknown' && a.action !== b.action && c?.action !== b.action) return false;
@@ -103,7 +106,7 @@ Reply ONLY with JSON: {"action":"sale|purchase|expense|credit_given|payment_rece
 - expense category one of: ${EXPENSE_CATEGORIES.join(', ')}.
 - Krio (standard spelling, often typed without ɛ/ɔ): "dɔn pe"/"don pay"=has paid, "pe bak"=paid back, "tek"=took, "sɛl"/"sel"=sold, "bay"=bought,
   "spɛn"=spent, "trɔs"/"trust"=credit, "ɔw"=owes, "dɛt"=debt, "lɛnt"=lent, "kopor"/"mɔni"=money, "tide"=today, "yɛstade"=yesterday,
-  numbers: wan, tu, tri, fo, fayv, siks, sɛvin, et, nayn, tɛn, ɔndrɛd=hundred, tawzin=thousand (e.g. "tri tawzin"=3000).
+  numbers: wan, tu, tri, fo, fayv, siks, sɛvin, et, nayn, tɛn, ɔndrɛd=hundred, tawzin=thousand. "tri tawzin en tu ɔndrɛd"=3200. Keep quantities separate from money: "tu bag res, tri tawzin" means 2 bags for a total of 3000.
 - Nigerian Pidgin: "don pay"=has paid, "never pay"=has not paid, "dey owe"=owes, "carry am for credit"=took on credit, "I don sell"=I sold,
   "I buy"=I bought, "collect"=took/received, "drop money"=paid, "gain"=profit, "remain"=balance left.
 Known customers: ${book.contacts.slice(0, 80).map((c) => c.name).join(', ') || 'none'}.
