@@ -19,10 +19,10 @@ import { byPerson, watchFlags } from '@/domain/watch';
 
 type Msg = { role: 'system' | 'user' | 'assistant'; content: string | { type: string; text?: string; image_url?: { url: string } }[] };
 
-async function complete(messages: Msg[], opts: { vision?: boolean; json?: boolean } = {}): Promise<string> {
+async function complete(messages: Msg[], opts: { vision?: boolean; json?: boolean; timeout?: number } = {}): Promise<string> {
   const sb = await getSupabase();
   if (!sb) throw new Error('err.noAi');
-  const { data, error } = await sb.functions.invoke('ai', { body: { messages, vision: !!opts.vision } });
+  const { data, error } = await sb.functions.invoke('ai', { body: { messages, vision: !!opts.vision }, timeout: opts.timeout });
   if (error || data?.error) throw new Error(data?.error ?? error?.message);
   return data.content as string;
 }
@@ -59,7 +59,7 @@ Customers: ${names}
 Products: ${items}`;
   try {
     const out = await Promise.race([
-      complete([{ role: 'system', content: sys }, { role: 'user', content: alt || krio ? [`Version 1: ${text}`, alt && `Version 2: ${alt}`, krio && `Version 3: ${krio}`].filter(Boolean).join('\n') : text }], { json: true }),
+      complete([{ role: 'system', content: sys }, { role: 'user', content: alt || krio ? [`Version 1: ${text}`, alt && `Version 2: ${alt}`, krio && `Version 3: ${krio}`].filter(Boolean).join('\n') : text }], { json: true, timeout: timeoutMs }),
       new Promise<string>((_, reject) => setTimeout(() => reject(new Error('timeout')), timeoutMs)),
     ]);
     const fixed = out.trim().replace(/^["'`]+|["'`]+$/g, '').split('\n')[0].trim();
@@ -111,7 +111,7 @@ Reply ONLY with JSON: {"action":"sale|purchase|expense|credit_given|payment_rece
   "I buy"=I bought, "collect"=took/received, "drop money"=paid, "gain"=profit, "remain"=balance left.
 Known customers: ${book.contacts.slice(0, 80).map((c) => c.name).join(', ') || 'none'}.
 Known products: ${book.products.slice(0, 80).map((p) => p.name).join(', ') || 'none'}.`;
-  const out = ParsedSchema.parse(extractJson(await complete([{ role: 'system', content: sys }, { role: 'user', content: text }], { json: true })));
+  const out = ParsedSchema.parse(extractJson(await complete([{ role: 'system', content: sys }, { role: 'user', content: text }], { json: true, timeout: 5000 })));
   return { ...out, amount: Math.round(out.amount * 100) };
 }
 

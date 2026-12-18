@@ -93,3 +93,21 @@ export function parseLocal(text: string, known: { contacts: string[]; products: 
     method: action === 'sale' ? method : 'cash', category: action === 'purchase' ? 'stock' : category, note: '',
   };
 }
+
+/** Only skip cloud interpretation for an unambiguous repayment with matching listeners. */
+export function clearRepayment(versions: string[], contacts: string[]): Parsed | null {
+  let result: Parsed | null = null;
+  for (const version of versions) {
+    if (!version.trim()) continue;
+    const text = foldKrio(version.trim()).replace(/[.!?]$/, '');
+    const match = text.match(/^([a-z]+) don (?:pe|pay) (?:[1-9]\d{0,6}|(?:wan|tu|tri|fo|fayv|siks|sevin|et|nayn) (?:ondred|tawzin|tauzin))$/);
+    if (!match) return null;
+    const names = contacts.filter((name) => foldKrio(name).split(' ')[0] === match[1]);
+    if (names.length !== 1) return null;
+    const parsed = parseLocal(text, { contacts: names, products: [] });
+    if (parsed.action !== 'payment_received' || !parsed.amount || parsed.name !== names[0]) return null;
+    if (result && (parsed.amount !== result.amount || parsed.name !== result.name)) return null;
+    result = parsed;
+  }
+  return result;
+}
