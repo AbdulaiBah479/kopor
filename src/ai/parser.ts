@@ -19,6 +19,7 @@ const UNITS: Record<string, number> = {
   wan: 1, one: 1, tu: 2, two: 2, tri: 3, three: 3, four: 4, fayv: 5, five: 5, siks: 6, six: 6, sevin: 7, seven: 7,
   et: 8, eight: 8, nayn: 9, nine: 9, ten: 10, twelv: 12, twelve: 12, fifteen: 15, twenti: 20, twenty: 20,
   tati: 30, thirty: 30, foti: 40, forty: 40, fifti: 50, fifty: 50, hundred: 100,
+  siksti: 60, sixty: 60, sevinti: 70, seventy: 70, eti: 80, eighty: 80, naynti: 90, ninety: 90,
 };
 const MULT: Record<string, number> = { ondred: 100, hundred: 100, tawzin: 1000, tauzin: 1000, thousand: 1000, milyon: 1e6, million: 1e6 };
 
@@ -33,7 +34,7 @@ function wordsToDigits(t: string) {
       const unit = /^\d+(\.\d+)?$/.test(w) && MULT[next] ? parseFloat(w) : w === 'fo' && MULT[next] ? 4 : w === 'hundred' ? undefined : UNITS[w];
       if (unit !== undefined) { cur += unit; used++; continue; }
       if (MULT[w] && used) { cur = (cur || 1) * MULT[w]; if (MULT[w] >= 1000) { total += cur; cur = 0; } used++; continue; }
-      if (w === 'en' || w === 'and') { if (used && (UNITS[next] !== undefined || /^\d/.test(next))) continue; }
+      if (w === 'en' || w === 'and' || w === 'an') { if (used && (UNITS[next] !== undefined || /^\d/.test(next))) continue; }
       break;
     }
     // A lone number word ("wan bag") is a quantity; keep it as a digit too.
@@ -54,7 +55,7 @@ const CATEGORY_WORDS: [string, RegExp][] = [
 
 export function parseLocal(text: string, known: { contacts: string[]; products: string[] }): Parsed {
   const raw = text.trim();
-  const folded = foldKrio(raw).replace(/[!?]/g, ' ').replace(/(\d),(\d{3})/g, '$1$2').replace(/\ble\s*(?=\d)/g, ' ');
+  const folded = foldKrio(raw).replace(/[!?:;]|[.,](?!\d)|(?<=[a-z])-(?=[a-z])/g, ' ').replace(/(\d),(\d{3})/g, '$1$2').replace(/\ble\s*(?=\d)/g, ' ');
   const t = ` ${wordsToDigits(folded.replace(/\s+/g, ' ').trim())} `;
 
   const nums = [...t.matchAll(/(\d+(?:\.\d+)?)\s*(k|m)?(?![\w])/g)].map((m) => ({
