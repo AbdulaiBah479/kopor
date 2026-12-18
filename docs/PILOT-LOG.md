@@ -52,6 +52,15 @@ Local checks passed: 269 unit tests, app and server type checks, lint, knip, bui
 
 Retest the candidate on a demo account with the matching backend. Time from tapping stop to visible words and separately to the payment preview. Repeat three times, record connection type, check names, amounts and action, then cancel. Include an ambiguous name and a slow connection.
 
+## 2026-12-18 | Build 125 voice release
+
+[PR 44](https://github.com/AbdulaiBah479/kopor/pull/44) merged 45c4d70 into main as c982d58. [Server](https://github.com/AbdulaiBah479/kopor/actions/runs/50403020133), [web](https://github.com/AbdulaiBah479/kopor/actions/runs/50403020144), [Android](https://github.com/AbdulaiBah479/kopor/actions/runs/50403020125) and [production CI](https://github.com/AbdulaiBah479/kopor/actions/runs/50403020134) passed. Checked the actual server deploy step. The live web demo and Speak form opened after retrying on a slow connection.
+
+- [APK 125](https://github.com/AbdulaiBah479/kopor/releases/download/test-latest/kopor-test-125.apk) SHA-256 `508ec9c0e115d86c29a0fb46ea74d4e466febe2ee94598e2ea832aa225817efd`. Verified the same certificate as build 124. Installed in place over 124 on the A17 and verified 2.0.0.125. Android reported 2.616 seconds for cold launch. This is separate from voice latency.
+- Final changes since the candidate: phone speech request timeout increased from 22 to 32 seconds for uploads. Server collection still stops at 15 seconds or earlier when listeners finish, with a 1.5-second cross-check window for a qualifying Gemini result. Outstanding speech fetches are cancelled. These budgets do not guarantee end-to-end response time. The browser voice regression now runs with the CI end-to-end suite. Local unit suite passed 270 tests.
+- Same English fixture from the PC, measured from speech request to response. Before deployment one request took 11.838 s. After deployment one non-success response took 21.805 s, followed by four successful responses in 7.170, 7.445, 7.050 and 5.925 s. At least one transcript omitted Orange Money. Always review the payment method. Network conditions varied. This small sample cannot establish device or Krio performance.
+- Retest in the demo with the same phrase. Record time from Stop to text, time from Stop to preview, amount, name, suggested action and whether a record was saved. Check data persistence against the prior demo record separately.
+
 ### Repeatable device check
 
 1. Use a test phone, unlock it and connect a data cable. On Samsung, open Settings → About phone → Software information, tap Build number seven times, then enable USB debugging under Developer options. Approve only the trusted PC. Confirm `adb devices` reports `device`. For `offline`, reconnect and authorize again. Do not confuse USB debugging status with app internet access.
