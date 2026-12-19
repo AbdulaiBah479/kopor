@@ -1,5 +1,9 @@
 // Voice/text entry and receipt scanning.
-import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { VoiceWords } from './VoiceWords';
+import { groupEntry, localEntry, reviewSpeech, shopVocabulary, wordKey, type Word } from '@/ai/shopSpeech';
+import { useMemo, useEffect, useRef, useState } from 'react';
 import { toDataUrl } from '@/lib/image';
 import { canSpeak, sayMoney, speak } from '@/lib/speak';
 import { useTranslation } from 'react-i18next';
@@ -7,7 +11,7 @@ import { useApp, useBook } from '@/state/app';
 import { haptic, useOverlay } from '@/ui/overlay';
 import { Icon } from '@/ui/Icon';
 import { formatMoney } from '@/lib/money';
-import { clearRepayment, parseLocal, type Parsed } from '@/ai/parser';
+import { parseLocal, type Parsed } from '@/ai/parser';
 import { aiAvailable, aiParse, fixTranscript, scanReceipt, identifyItem, type ScanResult, type ItemGuess } from '@/ai/assistant';
 import { bestMatch, matchProduct } from '@/lib/fuzzy';
 import { BrowserSpeech, canRecord, startRecording, transcribe, voiceErrorKey, type Recording } from '@/ai/voice';
@@ -17,7 +21,7 @@ import { Field, MoneyInput, Seg } from '@/ui/widgets';
 import type { Method } from '@/db/schema';
 import { ensureContact, addEntry } from '@/domain/credit';
 import { findByName } from '@/domain/book';
-import { atomic, update } from '@/db/repo';
+import { atomic, update, getMeta } from '@/db/repo';
 import { SaleSheet, ExpenseSheet } from './Cash';
 import { addDays, today } from '@/lib/dates';
 import { NewCreditSheet } from './Credit';
@@ -27,6 +31,7 @@ type SaveAs = Exclude<Parsed['action'], 'unknown'>;
 const SAVE_AS: SaveAs[] = ['sale', 'credit_given', 'payment_received', 'purchase', 'expense'];
 const SAVE_ICON: Record<SaveAs, string> = { sale: 'bag', credit_given: 'book', payment_received: 'down', purchase: 'box', expense: 'minus' };
 
+const NO_WORDS: Word[] = [];
 const EXAMPLES = ['Sold 3 bags rice 2550 cash', 'A sɛl tu bag rɛs 1700', 'Aminata tek 2 tin ɔyl 360 pan trɔs', 'Mohamed dɔn pe 250', 'Spent 120 on transport'];
 
 export function VoiceSheet() {
@@ -43,6 +48,17 @@ export function VoiceSheet() {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Parsed | null>(null);
   const [smart, setSmart] = useState(false);
+  const storageKey = wordKey(ctx.orgId, ctx.memberId);
+  const words = useLiveQuery(() => getMeta<Word[]>(storageKey, []), [storageKey]) ?? NO_WORDS;
+  const vocab = useMemo(() => shopVocabulary({
+    contacts: book.contacts.map(c => c.name), products: book.products.map(p => p.name),
+  }, words, book.products), [book.contacts, book.products, words]);
+  const [choice, setChoice] = useState<SaveAs | null>(null);
+  const [unclearMethod, setUnclearMethod] = useState(false);
+  const [group, setGroup] = useState(false);
+  const navigate = useNavigate();
+  const savingRef = useRef(false);
+  const [saving, setSaving] = useState(false);
   const rec = useRef<Recording | null>(null);
   const browserRec = useRef<{ stop: () => void; abort: () => void } | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -58,26 +74,30 @@ export function VoiceSheet() {
     return () => clearInterval(id);
   }, [voice]);
 
-  const understand = async (input = text, local: Parsed | null = null) => {
-    if (!input.trim()) return;
+  const understand = async (input = text, local: Parsed | null = null, versions = [input], spoken = false) => {
+    if (!input.trim() || busy || saving) return;
+    setChoice(null); setGroup(false); setResult(null);
+    if (versions.some(groupEntry)) { setGroup(true); return; }
     setBusy(true);
-    const known = { contacts: book.contacts.map((c) => c.name), products: book.products.map((p) => p.name) };
-    let r = local;
+    const { known } = vocab;
+    let r = local ?? localEntry(versions, vocab);
     if (!r && smart && navigator.onLine) { try { r = await aiParse(input, book); } catch { /* the offline parser below always works */ } }
     r ??= parseLocal(input, known);
     // Map what was heard to the real customer and product, forgiving spelling and hearing slips.
     const c = r.name && (findByName(book.contacts, r.name) ?? book.contacts.find((x) => x.name === bestMatch(r!.name, book.contacts.map((y) => y.name))));
     if (c) r.name = c.name;
     if (r.item && !findByName(book.products, r.item)) r.item = bestMatch(r.item, book.products.map((p) => p.name)) ?? r.item;
-    if (r.action === 'sale' && r.method === 'credit' && !r.name) r.method = 'cash';
+    const reviewed = reviewSpeech(r, versions, vocab, spoken);
+    r = reviewed.result;
+    setUnclearMethod(reviewed.unclearMethod || (r.method === 'credit' && !r.name));
     // Speech-to-text sometimes misses the amount. For a known product, work it out from the price list (shown for checking).
     const p = !r.amount && (r.action === 'sale' || r.action === 'credit_given') && r.item ? findByName(book.products, r.item) : undefined;
-    if (p && p.price > 0) r.amount = p.price * (r.qty || 1);
-    setFromPrice(!!(p && p.price > 0));
+    if (p && p.price > 0 && r.qty) r.amount = p.price * r.qty;
+    setFromPrice(!!(p && p.price > 0 && r.qty));
     setResult(r);
     setBusy(false);
     // Picture and voice mode: say what was understood, so it can be checked without reading.
-    if (device.simple && device.voice && r.action !== 'unknown') readBack(r);
+    if (device.simple && device.voice && r.action !== 'unknown' && (!r.item || r.qty > 0)) readBack(r);
   };
   const readBack = (r: Parsed) => speak([t(`ai.actions.${r.action}`), r.amount ? sayMoney(formatMoney(r.amount)) : '', r.qty && r.item ? `${r.qty} ${r.item}` : r.item, r.name].filter(Boolean).join(', '), i18n.language);
 
@@ -90,7 +110,7 @@ export function VoiceSheet() {
     let heard = '';
     r.onresult = (e) => { heard = Array.from(e.results).map((x) => x[0].transcript).join(' '); setText(heard); };
     r.onerror = (e) => setVoiceErr(t(voiceErrorKey(new Error(e.error))));
-    r.onend = () => { browserRec.current = null; setVoice('idle'); if (heard.trim()) understand(heard); };
+    r.onend = () => { browserRec.current = null; setVoice('idle'); if (heard.trim()) understand(heard, null, [heard], true); };
     browserRec.current = r;
     setVoiceErr(''); setVoice('browser');
     r.start();
@@ -104,17 +124,18 @@ export function VoiceSheet() {
     setVoice('stt'); setLevel(0);
     try {
       // Customer and product names help Whisper spell them right; the AI then fixes any remaining slips.
-      const hints = [...book.contacts.map((c) => c.name), ...book.products.map((p) => p.name)].slice(0, 80).join(', ');
+      const hints = vocab.hints;
       const { text: first, alt, krio } = await transcribe(await current.stop(), i18n.language, hints);
       const heard = first || alt || krio;
       if (!heard) throw new Error('voice.tooShort');
       setText(heard);
-      const local = clearRepayment([first, alt, krio], book.contacts.map((c) => c.name));
-      const said = !local && smart && navigator.onLine ? await fixTranscript(heard, book, 3000, first ? alt : '', heard === krio ? '' : krio) : heard;
+      const versions = [first, alt, krio];
+      const local = localEntry(versions, vocab);
+      const said = !local && !versions.some(groupEntry) && smart && navigator.onLine ? await fixTranscript(heard, book, 3000, first ? alt : '', heard === krio ? '' : krio) : heard;
       if (!said) throw new Error('voice.tooShort');
       setText(said); setResult(null); setVoice('idle');
       haptic(15);
-      understand(said, local);
+      understand(said, local, versions, true);
     } catch (e) {
       setVoice('idle');
       const key = voiceErrorKey(e);
@@ -129,7 +150,7 @@ export function VoiceSheet() {
     if (voice === 'rec') { finish(); return; }
     if (voice === 'browser') { browserRec.current?.stop(); return; }
     if (voice === 'stt') return;
-    setVoiceErr(''); setResult(null);
+    setVoiceErr(''); setResult(null); setGroup(false);
     // Browsers only allow the microphone on secure pages (https, localhost or the app); explain that plainly.
     if (!window.isSecureContext) { setVoiceErr(t('voice.needHttps')); return; }
     if (!canRecord()) { if (!browserListen()) setVoiceErr(t('voice.unsupported')); return; }
@@ -148,10 +169,11 @@ export function VoiceSheet() {
   };
   /** Save into the part the user chose ("Save as"), whatever the AI first guessed. */
   const save = async (as: SaveAs = suggested) => {
-    if (!result) return;
+    if (!result || blocked || savingRef.current) return;
+    savingRef.current = true; setSaving(true);
     const r: Parsed = { ...result, action: as };
-    // A sale guessed "on credit" but saved as a plain sale without a customer is a cash sale.
-    if (as === 'sale' && r.method === 'credit' && !r.name) r.method = 'cash';
+    // Never silently turn a credit sale into a cash sale.
+    if (as === 'sale' && r.method === 'credit' && !r.name) { setUnclearMethod(true); savingRef.current = false; setSaving(false); return; }
     try {
       let view = '/cash';
       if (as === 'credit_given' && r.name && saleItems(r).length) {
@@ -164,7 +186,7 @@ export function VoiceSheet() {
         // Goods bought to sell again: stock goes up and the cost is recorded as one stock expense.
         await recordPurchase(ctx, { total: r.amount, lines: [{ productId: findByName(book.products, r.item)?.id ?? null, name: r.item, qty: r.qty || 1, unitCost: Math.round(r.amount / (r.qty || 1)) }] });
         view = '/stock';
-      } else if (r.action === 'expense' || r.action === 'purchase') await recordExpense(ctx, { amount: r.amount, category: r.action === 'purchase' ? 'stock' : EXPENSE_CATEGORIES.includes(r.category as never) ? r.category : 'other', note: r.note || r.item });
+      } else if (r.action === 'expense' || r.action === 'purchase') await recordExpense(ctx, { amount: r.amount, method: r.action === 'expense' ? r.method : 'cash', category: r.action === 'purchase' ? 'stock' : EXPENSE_CATEGORIES.includes(r.category as never) ? r.category : 'other', note: r.note || r.item });
       else {
         if (!r.name) { openSheet(t('credit.addEntry'), <NewCreditSheet type={r.action === 'payment_received' ? 'got' : 'gave'} amount={r.amount} />); return; }
         await atomic(async () => {
@@ -174,22 +196,34 @@ export function VoiceSheet() {
         view = '/credit';
       }
       closeSheet(); toast(t('common.saved'), { view });
-    } catch (e) { fail(e); }
+    } catch (e) { fail(e); } finally { savingRef.current = false; setSaving(false); }
   };
   const edit = (as: SaveAs = suggested) => {
     const r: Parsed = { ...result!, action: as };
     if (r.action === 'sale') openSheet(t('cash.newSale'), <SaleSheet prefill={{ items: saleItems(r), amount: r.amount, method: r.method, customer: r.name, note: r.item }} />);
     else if (r.action === 'purchase') openSheet(t('ai.scanTitle'), <ScanSheet prefill={{ kind: 'purchase', vendor: '', date: '', category: 'stock', total: r.amount,
       items: [{ name: r.item || r.note, qty: r.qty || 1, price: Math.round(r.amount / (r.qty || 1)) }] }} />);
-    else if (r.action === 'expense') openSheet(t('cash.newExpense'), <ExpenseSheet prefill={{ amount: r.amount, category: r.category, note: r.note }} />);
+    else if (r.action === 'expense') openSheet(t('cash.newExpense'), <ExpenseSheet prefill={{ amount: r.amount, category: r.category, note: r.note, method: r.method }} />);
     else openSheet(t('credit.addEntry'), <NewCreditSheet name={r.name} type={r.action === 'payment_received' ? 'got' : 'gave'} amount={r.amount} note={r.note} />);
   };
 
   // The user always chooses where it goes; the AI's guess is only the highlighted suggestion.
   const valid = result && result.amount > 0;
   const suggested: SaveAs = result && result.action !== 'unknown' ? result.action : 'sale';
+  const selected = choice ?? suggested;
+  const product = result?.item ? findByName(book.products, result.item) : undefined;
+  const stockEntry = !!result && (selected === 'purchase' || ((!!result.item || result.qty === 0) && (selected === 'sale' || selected === 'credit_given')));
+  const missingQty = stockEntry && !(result && Number.isFinite(result.qty) && result.qty > 0);
+  const missingProduct = stockEntry && !product;
+  const showMethod = selected === 'sale' || selected === 'expense';
+  const missingMethod = showMethod && (unclearMethod || (result?.method === 'credit' && (!result.name || selected === 'expense')));
+  // If per-unit rounding or exclusive tax changes the quoted total, use the full editor.
+  const checkTotal = !!result && stockEntry && !missingQty && selected !== 'purchase' &&
+    (Math.round(Math.round(result.amount / result.qty) * result.qty) !== result.amount ||
+      ((book.org.tax_rate ?? 0) > 0 && !book.org.tax_inclusive));
+  const blocked = busy || saving || missingQty || missingProduct || missingMethod || checkTotal;
   return (
-    <form className="form" ref={formRef} data-testid="voice-form" onSubmit={(e) => { e.preventDefault(); understand(); }}>
+    <form className="form" ref={formRef} data-testid="voice-form" onSubmit={(e) => { e.preventDefault(); if (voice === 'idle') understand(); }}>
       <div className="small muted">{t('ai.speakHelp')}</div>
       <div className="voice-mic" data-autofocus-off>
         <button type="button" disabled={busy || voice === 'stt'} className={`mic-btn ${voice}`} onClick={toggleMic} data-testid="mic"
@@ -205,34 +239,68 @@ export function VoiceSheet() {
         {voiceErr && <div className="alert small" role="alert"><Icon name="alert" /><div>{voiceErr}</div></div>}
       </div>
       <label className="small muted" htmlFor="voice-text">{t('voice.orType')}</label>
-      <textarea id="voice-text" name="text" required readOnly={voice === 'stt' || busy} value={text} placeholder={t('ai.placeholder')} onChange={(e) => { setText(e.target.value); setResult(null); }} />
-      <div className="chips">{EXAMPLES.map((ex) => <button type="button" key={ex} disabled={voice === 'stt' || busy} className="chip" onClick={() => { setText(ex); setResult(null); }}>{ex}</button>)}</div>
+      <textarea id="voice-text" name="text" required readOnly={voice === 'stt' || busy} value={text} placeholder={t('ai.placeholder')} onChange={(e) => { setText(e.target.value); setResult(null); setGroup(false); }} />
+      <div className="chips">{EXAMPLES.map((ex) => <button type="button" key={ex} disabled={voice === 'stt' || busy} className="chip" onClick={() => { setText(ex); setResult(null); setGroup(false); }}>{ex}</button>)}</div>
       <button className="btn primary block" disabled={busy || voice === 'stt'}><Icon name="spark" size={18} /> {busy ? t('ai.thinking') : t('ai.understand')}</button>
       <div className="small muted">{smart ? t('ai.smartMode') : t('ai.offlineMode')}</div>
+      {group && <div className="card stack">
+        <p>{t('aix.groupCheck')}</p>
+        <button type="button" className="btn primary" onClick={() => { closeSheet(); navigate('/groups'); }}>{t('groups.title')}</button>
+      </div>}
       {result && (valid ? (
         <div className="card flat stack" data-testid="ai-preview" ref={previewRef}>
-          {([
-            [t('common.amount'), formatMoney(result.amount)],
-            result.name && [t('ai.person'), result.name], result.item && [t('common.item'), `${result.qty} × ${result.item}`],
-            result.action === 'sale' && [t('cash.method'), t(`methods.${result.method}`)], result.action === 'expense' && [t('cash.category'), t(`categories.${result.category}`)],
-          ].filter(Boolean) as [string, string][]).map(([k, v]) => <div key={k} className="row between"><span className="muted">{k}</span><b>{v}</b></div>)}
+          <div className="row between"><span>{t('common.total')}</span><b>{formatMoney(result.amount)}</b></div>
+          {result.name && <div className="row between"><span>{t('ai.person')}</span><b>{result.name}</b></div>}
+          {stockEntry && <label>{t('common.item')}
+            <select data-testid="voice-product" value={result.item} onChange={e => {
+              setResult({ ...result, item: e.target.value, qty: 0 });
+              setFromPrice(false);
+            }}>
+              {!product && <option value={result.item}>{result.item || '—'}</option>}
+              {book.products.map(p => <option key={p.id} value={p.name}>{p.name}</option>)}
+            </select>
+          </label>}
+          {stockEntry && <label>{t('common.qty')}
+            <input type="number" inputMode="decimal" min="0.001" step="any" data-testid="voice-qty"
+              value={result.qty || ''} onChange={e => {
+                const qty = e.target.valueAsNumber;
+                setResult({ ...result, qty: qty > 0 ? qty : 0, amount: fromPrice && product && qty > 0 ? product.price * qty : result.amount });
+              }} />
+          </label>}
+          {missingQty && <div role="alert" className="alert small">{t('aix.needQty')}</div>}
+          {missingProduct && <div role="alert" className="alert small">{t('aix.needProduct')}</div>}
+          {showMethod && <label>{t('cash.method')}
+            <select value={missingMethod ? '' : result.method} data-testid="voice-method" onChange={e => {
+              setResult({ ...result, method: e.target.value as Parsed['method'] }); setUnclearMethod(false);
+            }}>
+              {missingMethod && <option value="" disabled>—</option>}
+              {METHODS.filter(m => m !== 'card' && (m !== 'credit' || (selected === 'sale' && result.name))).map(m =>
+                <option key={m} value={m}>{t(`methods.${m}`)}</option>)}
+            </select>
+          </label>}
+          {missingMethod && <div role="alert" className="alert small">{t('aix.needMethod')}</div>}
+          {selected === 'expense' && <div className="row between"><span>{t('cash.category')}</span><b>{t(`categories.${result.category}`)}</b></div>}
           {fromPrice && <div className="small muted" data-testid="from-price">{t('ai.fromPrice')}</div>}
-          {canSpeak() && <button type="button" className="btn sm ghost" style={{ alignSelf: 'flex-start' }} onClick={() => readBack(result)}><Icon name="mic" size={16} /> {t('simple.hear')}</button>}
+          {canSpeak() && !missingQty && <button type="button" className="btn sm ghost" style={{ alignSelf: 'flex-start' }} onClick={() => readBack({ ...result, action: selected })}><Icon name="mic" size={16} /> {t('simple.hear')}</button>}
           {result.action !== 'unknown' && <div className="row between" data-testid="ai-suggestion"><span>{t('aix.suggested')}</span><b>{t(`ai.actions.${result.action}`)}</b></div>}
-          {/* Ask where it goes: one tap saves it there. The AI's guess is highlighted. */}
           <div className="small"><b>{t('aix.saveAs')}</b> <span className="muted">{t('aix.saveAsHelp')}</span></div>
           <div className="save-as" role="group" aria-label={t('aix.saveAs')}>
             {SAVE_AS.map((a) => (
-              <button type="button" key={a} className={`btn ${a === suggested ? 'primary' : ''}`} data-testid={a === suggested ? 'ai-save' : `save-as-${a}`}
-                data-action={a} onClick={() => save(a)}>
-                <Icon name={SAVE_ICON[a]} size={18} /> {t(`aix.as.${a}`)}{a === suggested && <span className="sr-only"> ({t('aix.suggested')})</span>}
+              <button type="button" key={a} className={`btn ${a === selected ? 'primary' : ''}`} data-testid={a === suggested ? 'ai-save' : `save-as-${a}`}
+                data-action={a} aria-pressed={a === selected} onClick={() => setChoice(a)}>
+                <Icon name={SAVE_ICON[a]} size={18} /> {t(`aix.as.${a}`)}
               </button>
             ))}
           </div>
-          {suggested === 'purchase' && <div className="small muted">{t(can('stock') ? 'aix.purchaseHelp' : 'aix.purchaseCashier')}</div>}
-          <button type="button" className="btn ghost block" onClick={() => edit()}><Icon name="edit" size={18} /> {t('aix.editFirst')}</button>
+          {selected === 'purchase' && <div className="small muted">{t(can('stock') ? 'aix.purchaseHelp' : 'aix.purchaseCashier')}</div>}
+          {checkTotal && <div role="alert" className="alert small">{t('aix.checkTotal')}</div>}
+          <button type="button" className="btn primary block" data-testid="voice-confirm" disabled={blocked}
+            onClick={() => save(selected)}>{t('aix.confirmEntry')} · {t(`aix.as.${selected}`)}</button>
+          <button type="button" className="btn ghost block" disabled={saving || missingQty || missingMethod} onClick={() => edit(selected)}><Icon name="edit" size={18} /> {t('aix.editFirst')}</button>
+          <button type="button" className="btn block" disabled={saving} onClick={() => closeSheet()}>{t('common.cancel')}</button>
         </div>
       ) : <div className="alert"><Icon name="alert" /><div>{t('ai.notSure')}</div></div>)}
+      <VoiceWords storageKey={storageKey} products={book.products} words={words} selected={result?.item ?? ''} />
     </form>
   );
 }

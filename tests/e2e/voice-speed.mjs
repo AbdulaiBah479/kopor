@@ -50,6 +50,49 @@ try {
   assert.match(await page.getByTestId('ai-suggestion').innerText(), /Payment received/);
   assert.equal(await page.getByTestId('ai-save').getAttribute('data-action'), 'payment_received');
   console.log('Payment preview passed. One speech request, no extra AI requests.');
+  // Replay the actual A17 mishearing. Selecting a category must never write a record.
+  const countSales = () => page.evaluate(() => new Promise((resolve, reject) => {
+    const req = indexedDB.open('kopor2');
+    req.onsuccess = () => {
+      const db = req.result;
+      const q = db.transaction('transactions').objectStore('transactions').count();
+      q.onsuccess = () => { db.close(); resolve(q.result); };
+      q.onerror = () => reject(q.error);
+    };
+  }));
+  const before = await countSales();
+  const input = page.locator('#voice-text');
+  const enter = async (text) => {
+    await input.fill(text);
+    await page.getByRole('button', { name: 'Understand', exact: true }).click();
+    await page.getByTestId('ai-preview').waitFor();
+  };
+  await enter('A sɛl su bag rɛs fɔ 500 lewɔn, a rayn moni.');
+  const qty = page.getByTestId('voice-qty');
+  const confirm = page.getByTestId('voice-confirm');
+  assert.equal(await page.getByTestId('voice-method').inputValue(), 'orange');
+  assert.equal(await qty.inputValue(), '');
+  assert.equal(await confirm.isDisabled(), true);
+  await qty.fill('2');
+  assert.equal(await confirm.isEnabled(), true);
+  await page.getByTestId('ai-save').click();
+  assert.equal(await confirm.isVisible(), true);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  const panel = page.getByTestId('voice-words');
+  await panel.locator('summary').click();
+  await panel.locator('input').fill('raisi');
+  await panel.getByRole('button', { name: 'Remember this correction' }).click();
+  await panel.getByText(/raisi → Rice/).waitFor();
+  await enter('A sel tu bag raisi 500 Orange Money');
+  assert.equal(await qty.inputValue(), '2');
+  assert.equal(await page.getByTestId('voice-product').inputValue(), 'Rice 50kg bag');
+  await panel.getByRole('button', { name: 'Delete' }).click();
+  await panel.getByText(/raisi → Rice/).waitFor({ state: 'hidden' });
+  await page.getByTestId('ai-preview').getByRole('button', { name: 'Cancel' }).click();
+  await page.getByTestId('voice-form').waitFor({ state: 'hidden' });
+  assert.deepEqual(calls, ['speech']);
+  assert.equal(await countSales(), before);
+  console.log('A17 quantity review, local words, cancel and no extra AI calls passed.');
 } finally {
   await browser.close();
   await server.close();
