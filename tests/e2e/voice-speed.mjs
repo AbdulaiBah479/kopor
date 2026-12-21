@@ -15,6 +15,7 @@ try {
     if (!new URL(req.url()).pathname.endsWith('/functions/v1/ai')) return req.url().startsWith('http://127.0.0.1:4189/') ? route.continue() : route.abort();
     const speech = req.headers()['content-type']?.includes('multipart');
     calls.push(speech ? 'speech' : 'interpretation');
+    if (speech && calls.length >= 3) return route.fulfill({ json: { text: 'A sɔl tu bag rɛs fɔ 1700, orange, moni.' } });
     if (speech && calls.length > 1) return route.fulfill({ json: {
       text: 'Isatu tu bag rice 500 yunz orani moni', alt: 'A sɛl tu bag rice 500 leones Orange Money'
     } });
@@ -68,6 +69,24 @@ try {
   await customer.selectOption('');
   assert.deepEqual(calls, ['speech', 'speech']);
   console.log('A17 sale has no automatic customer and no follow-up requests.');
+  await mic.click();
+  await page.getByText(/Listening/).waitFor();
+  await page.waitForTimeout(1800);
+  await mic.click();
+  const total = page.locator('[name=voice-total]');
+  await total.waitFor();
+  assert.equal(await total.inputValue(), '1700');
+  const check = page.getByTestId('check-voice-total');
+  const save = page.getByTestId('voice-confirm');
+  assert.equal(await save.isDisabled(), true);
+  await check.check();
+  await total.fill('500');
+  assert.equal(await check.isChecked(), false);
+  assert.equal(await save.isDisabled(), true);
+  await check.check();
+  assert.equal(await save.isEnabled(), true);
+  assert.match(await page.getByTestId('ai-preview').innerText(), /500/);
+  console.log('A17 amount correction requires fresh confirmation. No extra requests.');
   // Replay the actual A17 mishearing. Selecting a category must never write a record.
   const countSales = () => page.evaluate(() => new Promise((resolve, reject) => {
     const req = indexedDB.open('kopor2');
@@ -108,9 +127,39 @@ try {
   await panel.getByText(/raisi → Rice/).waitFor({ state: 'hidden' });
   await page.getByTestId('ai-preview').getByRole('button', { name: 'Cancel' }).click();
   await page.getByTestId('voice-form').waitFor({ state: 'hidden' });
-  assert.deepEqual(calls, ['speech', 'speech']);
+  assert.deepEqual(calls, ['speech', 'speech', 'speech']);
   assert.equal(await countSales(), before);
   console.log('A17 quantity review, local words, cancel and no extra AI calls passed.');
+  // Save only in this isolated Playwright demo and inspect the persisted minor units.
+  const transactions = () => page.evaluate(() => new Promise((resolve, reject) => {
+    const req = indexedDB.open('kopor2');
+    req.onsuccess = () => {
+      const db = req.result;
+      const rows = db.transaction('transactions').objectStore('transactions').getAll();
+      rows.onsuccess = () => { db.close(); resolve(rows.result); };
+      rows.onerror = () => reject(rows.error);
+    };
+  }));
+  const existing = new Set((await transactions()).map(row => row.id));
+  await page.getByRole('button', { name: 'Speak' }).click();
+  await mic.click();
+  await page.getByText(/Listening/).waitFor();
+  await page.waitForTimeout(1800);
+  await mic.click();
+  await total.waitFor();
+  await total.fill('500');
+  await check.check();
+  await save.click();
+  await page.getByTestId('voice-form').waitFor({ state: 'hidden' });
+  const added = (await transactions()).filter(row => !existing.has(row.id));
+  assert.equal(added.length, 1);
+  assert.equal(added[0].amount, 50000);
+  assert.equal(added[0].method, 'orange');
+  assert.equal(added[0].contact_id, null);
+  assert.equal(added[0].items[0].qty, 2);
+  assert.equal(added[0].items[0].price, 25000);
+  assert.deepEqual(calls, ['speech', 'speech', 'speech', 'speech']);
+  console.log('Isolated demo persisted one corrected Le 500 Orange Money sale, two bags at Le 250.');
 } finally {
   await browser.close();
   await server.close();

@@ -38,3 +38,9 @@ The A17 reported online on validated Wi-Fi. Android had installed 127, but the a
 After restart the preview left the customer blank, showed 500 and requested a quantity and method. The tester reported “yunz” and “orani moni”. The recording was interpreted as “su bag”, which does not establish a quantity. The successful request took about 4.4 seconds, with a separate request ending after about 5 seconds. These are request durations, not a measured Stop-to-preview interval.
 
 For future APKs the Android workflow serves a retiring worker at the old URL. Native startup skips web worker registration. Web builds retain offline caching. Run node tests/e2e/android-upgrade.mjs to check migration in Chrome. On the next device upgrade verify the active page matches the APK, the cloud module loads on first launch, the locally saved demo sale remains and the web app still reopens offline. The new transcription rules and worker migration still need device testing.
+
+## Build 128 · 21 December 2026
+
+The first launch on the A17 loaded the new APK JavaScript and cloud module with no active web worker. The tester said Le 500. The preview showed Le 1,700. Two bags, Orange Money and a blank customer were correct. Speech took 6.4 seconds, followed by two requests lasting 3.0 and 1.3 seconds. No original audio was retained. The source of the number substitution is unconfirmed.
+
+Replay the displayed wording “A sɔl tu bag rɛs fɔ 1700, orange, moni.” to test local interpretation. Never substitute 500 automatically. Test that the spoken amount is editable and requires verification. After an edit the previous confirmation must be cleared. The isolated browser test verifies the corrected Le 500 total in storage. Live speech accuracy and latency require a separate device retest.

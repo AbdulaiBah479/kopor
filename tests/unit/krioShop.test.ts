@@ -27,6 +27,12 @@ describe('Krio shop phrases (written fixtures)', () => {
 });
 
 describe('voice safeguards', () => {
+  it('interprets the build 128 A17 sale without rewriting its price', () => {
+    const line = normalizeShopSpeech('A sɔl tu bag rɛs fɔ 1700, orange, moni.');
+    expect(line).toBe('A sɛl tu bag rɛs fɔ 1700, Orange Money.');
+    expect(spokenSale([line], vocab)).toMatchObject({ action: 'sale', qty: 2, amount: 170000, method: 'orange' });
+    expect(normalizeShopSpeech('A sol')).toBe('A sol');
+  });
   it('normalizes the A17 currency and payment phrases without guessing the quantity', () => {
     const input = normalizeShopSpeech('A sel su bag rɛs fɔ 500 yunz, orani moni.');
     expect(input).toBe('A sel su bag rɛs fɔ 500 leones, Orange Money.');

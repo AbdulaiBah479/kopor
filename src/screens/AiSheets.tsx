@@ -46,6 +46,8 @@ export function VoiceSheet() {
   const [fromPrice, setFromPrice] = useState(false);
   const [voiceErr, setVoiceErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [editedAmount, setEditedAmount] = useState<number | null>(null);
+  const [checkedTotal, setCheckedTotal] = useState(false);
   const [voicePreview, setVoicePreview] = useState(false);
   const [customer, setCustomer] = useState('');
   const [result, setResult] = useState<Parsed | null>(null);
@@ -78,6 +80,7 @@ export function VoiceSheet() {
 
   const understand = async (input = text, local: Parsed | null = null, versions = [input], spoken = false) => {
     if (!input.trim() || busy || saving) return;
+    setEditedAmount(null); setCheckedTotal(false);
     setVoicePreview(spoken); setCustomer('');
     setChoice(null); setGroup(false); setResult(null);
     if (versions.some(groupEntry)) { setGroup(true); return; }
@@ -169,7 +172,7 @@ export function VoiceSheet() {
     }
   };
   const entryFor = (as: SaveAs): Parsed => {
-    const r = { ...result!, action: as };
+    const r = { ...result!, action: as, amount: editedAmount ?? result!.amount };
     if (voicePreview && as === 'sale' && r.method !== 'credit') r.name = customer;
     return r;
   };
@@ -228,12 +231,14 @@ export function VoiceSheet() {
   const showMethod = selected === 'sale' || selected === 'expense';
   const missingMethod = showMethod && (unclearMethod || (result?.method === 'credit' && (!result.name || selected === 'expense')));
   // If per-unit rounding or exclusive tax changes the quoted total, use the full editor.
+  const amount = editedAmount ?? result?.amount ?? 0;
+  const verifyAmount = voicePreview && (!checkedTotal || !Number.isSafeInteger(amount) || amount <= 0);
   const checkTotal = !!result && stockEntry && !missingQty && selected !== 'purchase' &&
-    (Math.round(Math.round(result.amount / result.qty) * result.qty) !== result.amount ||
+    (Math.round(Math.round(amount / result.qty) * result.qty) !== amount ||
       ((book.org.tax_rate ?? 0) > 0 && !book.org.tax_inclusive));
-  const blocked = busy || saving || missingQty || missingProduct || missingMethod || checkTotal;
+  const blocked = verifyAmount || busy || saving || missingQty || missingProduct || missingMethod || checkTotal;
   return (
-    <form className="form" ref={formRef} data-testid="voice-form" onSubmit={(e) => { e.preventDefault(); if (voice === 'idle') understand(); }}>
+    <form className="form" ref={formRef} data-testid="voice-form" onSubmit={(e) => { e.preventDefault(); if (voice === 'idle' && !result) understand(); }}>
       <div className="small muted">{t('ai.speakHelp')}</div>
       <div className="voice-mic" data-autofocus-off>
         <button type="button" disabled={busy || voice === 'stt'} className={`mic-btn ${voice}`} onClick={toggleMic} data-testid="mic"
@@ -251,7 +256,7 @@ export function VoiceSheet() {
       <label className="small muted" htmlFor="voice-text">{t('voice.orType')}</label>
       <textarea id="voice-text" name="text" required readOnly={voice === 'stt' || busy} value={text} placeholder={t('ai.placeholder')} onChange={(e) => { setText(e.target.value); setResult(null); setGroup(false); }} />
       <div className="chips">{EXAMPLES.map((ex) => <button type="button" key={ex} disabled={voice === 'stt' || busy} className="chip" onClick={() => { setText(ex); setResult(null); setGroup(false); }}>{ex}</button>)}</div>
-      <button className="btn primary block" disabled={busy || voice === 'stt'}><Icon name="spark" size={18} /> {busy ? t('ai.thinking') : t('ai.understand')}</button>
+      <button className="btn primary block" disabled={!!result || busy || voice === 'stt'}><Icon name="spark" size={18} /> {busy ? t('ai.thinking') : t('ai.understand')}</button>
       <div className="small muted">{smart ? t('ai.smartMode') : t('ai.offlineMode')}</div>
       {group && <div className="card stack">
         <p>{t('aix.groupCheck')}</p>
@@ -259,7 +264,18 @@ export function VoiceSheet() {
       </div>}
       {result && (valid ? (
         <div className="card flat stack" data-testid="ai-preview" ref={previewRef}>
-          <div className="row between"><span>{t('common.total')}</span><b>{formatMoney(result.amount)}</b></div>
+          {voicePreview ? <>
+            <Field label={t('common.total')}>
+              <MoneyInput key={result.amount} name="voice-total" value={amount} onChange={value => {
+                setEditedAmount(value); setCheckedTotal(false); setFromPrice(false);
+              }} />
+            </Field>
+            <label className="row small" style={{ gap: 8, justifyContent: 'flex-start' }}>
+              <input type="checkbox" data-testid="check-voice-total" checked={checkedTotal} disabled={amount <= 0}
+                onChange={e => setCheckedTotal(e.target.checked)} />
+              {t('aix.checkedTotal')} · {formatMoney(amount)}
+            </label>
+          </> : <div className="row between"><span>{t('common.total')}</span><b>{formatMoney(amount)}</b></div>}
           {voicePreview && selected === 'sale' && result.method !== 'credit' ? <label>{t('ai.person')}
             <select data-testid="voice-customer" value={customer} onChange={e => setCustomer(e.target.value)}>
               <option value="">—</option>
@@ -268,6 +284,7 @@ export function VoiceSheet() {
           </label> : result.name && <div className="row between"><span>{t('ai.person')}</span><b>{result.name}</b></div>}
           {stockEntry && <label>{t('common.item')}
             <select data-testid="voice-product" value={result.item} onChange={e => {
+              setCheckedTotal(false);
               setResult({ ...result, item: e.target.value, qty: 0 });
               setFromPrice(false);
             }}>
@@ -278,6 +295,7 @@ export function VoiceSheet() {
           {stockEntry && <label>{t('common.qty')}
             <input type="number" inputMode="decimal" min="0.001" step="any" data-testid="voice-qty"
               value={result.qty || ''} onChange={e => {
+                setCheckedTotal(false);
                 const qty = e.target.valueAsNumber;
                 setResult({ ...result, qty: qty > 0 ? qty : 0, amount: fromPrice && product && qty > 0 ? product.price * qty : result.amount });
               }} />
@@ -311,7 +329,7 @@ export function VoiceSheet() {
           {checkTotal && <div role="alert" className="alert small">{t('aix.checkTotal')}</div>}
           <button type="button" className="btn primary block" data-testid="voice-confirm" disabled={blocked}
             onClick={() => save(selected)}>{t('aix.confirmEntry')} · {t(`aix.as.${selected}`)}</button>
-          <button type="button" className="btn ghost block" disabled={saving || missingQty || missingMethod} onClick={() => edit(selected)}><Icon name="edit" size={18} /> {t('aix.editFirst')}</button>
+          <button type="button" className="btn ghost block" disabled={saving || missingQty || missingMethod || (voicePreview && amount <= 0)} onClick={() => edit(selected)}><Icon name="edit" size={18} /> {t('aix.editFirst')}</button>
           <button type="button" className="btn block" disabled={saving} onClick={() => closeSheet()}>{t('common.cancel')}</button>
         </div>
       ) : <div className="alert"><Icon name="alert" /><div>{t('ai.notSure')}</div></div>)}

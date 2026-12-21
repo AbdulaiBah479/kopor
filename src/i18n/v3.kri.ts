@@ -293,6 +293,7 @@ const v3: V3Dict = {
     saveAs: 'Sev am as:',
     saveAsHelp: "Pik usay i fɔ go, dɔn chɛk am bifo yu sev",
     confirmEntry: "Chɛk ɛn sev",
+    checkedTotal: 'A dɔn chɛk di ɔl mɔni',
     needQty: "Aw mɔni? Chɛk di nɔmba bifo yu sev.",
     needMethod: "Pik aw dɛn pe bifo yu sev.",
     words: "Mi prɔdɔkt wɔd dɛn",

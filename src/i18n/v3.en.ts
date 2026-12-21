@@ -291,6 +291,7 @@ const v3 = {
     saveAs: 'Save as:',
     saveAsHelp: "Choose a category, then confirm below",
     confirmEntry: "Confirm and save",
+    checkedTotal: 'I checked the total',
     needQty: "How many? Check the quantity before saving.",
     needMethod: "Choose the payment method before saving.",
     words: "My product words",
