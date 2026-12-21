@@ -50,7 +50,7 @@ export function shopVocabulary(known: Known, words: Word[], products: { name: st
     const found = exact.length ? exact : catalog.filter(p => (' ' + p.key + ' ').includes(' ' + key + ' '));
     return found.length === 1 ? found[0].name : '';
   };
-  return { known, product, hints: [...known.contacts, ...known.products].slice(0, 80).join(', ') };
+  return { known, product, hints: known.products.slice(0, 80).join(', ') };
 }
 type Vocabulary = ReturnType<typeof shopVocabulary>;
 
@@ -83,6 +83,18 @@ function simpleEntry(input: string, vocab: Vocabulary): Parsed | null {
     name: '', category: purchase ? 'stock' : 'other', note: '' };
 }
 
+// A contact can sound like the opening of a sale. Only reconcile when another
+// listener heard an explicit sale and the entire remaining phrase agrees.
+export function spokenSale(lines: string[], vocab: Vocabulary) {
+  const versions = lines.filter(x => x.trim()).map(plain);
+  const sale = versions.find(x => /^(?:a |i )?(?:sel|sell|sold) /.test(x));
+  if (!sale) return null;
+  const tail = sale.replace(/^(?:a |i )?(?:sel|sell|sold) /, '');
+  const matching = versions.map(line => line === 'isatu ' + tail ? sale : line);
+  const entry = localEntry(matching, vocab);
+  return entry?.action === 'sale' ? entry : null;
+}
+
 export function localEntry(texts: string[], vocab: Vocabulary): Parsed | null {
   const versions = texts.filter(s => s.trim());
   const repayment = clearRepayment(versions, vocab.known.contacts);
@@ -102,6 +114,7 @@ export function localEntry(texts: string[], vocab: Vocabulary): Parsed | null {
 export function reviewSpeech(entry: Parsed, versions: string[], vocab: Vocabulary, spoken = false) {
   const result = { ...entry };
   const lines = versions.filter(x => x.trim()).map(plain);
+  if (spoken && (result.action === 'sale' || result.action === 'unknown') && result.method !== 'credit') result.name = '';
   const heard = new Set(methods.filter(([, re]) => lines.some(line => re.test(line))).map(([m]) => m));
   const unclearMethod = heard.size > 1 || (!heard.size && (spoken || lines.some(line => /\b(?:moni|money|mobile)\b/.test(line))));
   if (heard.size === 1) result.method = [...heard][0];

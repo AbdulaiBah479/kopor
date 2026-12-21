@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupEntry, localEntry, reviewSpeech, shopVocabulary, validWord, wordKey } from '@/ai/shopSpeech';
+import { groupEntry, spokenSale, localEntry, reviewSpeech, shopVocabulary, validWord, wordKey } from '@/ai/shopSpeech';
 import { parseLocal } from '@/ai/parser';
 import { getMeta, setMeta } from '@/db/repo';
 import { removeOrgFromDevice } from '@/domain/org';
@@ -27,6 +27,17 @@ describe('Krio shop phrases (written fixtures)', () => {
 });
 
 describe('voice safeguards', () => {
+  it('requires corroboration for a name that sounds like a sale and keeps repayments intact', () => {
+    const sale = 'A sel tu bag rice 500 Orange Money';
+    const slip = 'Isatu tu bag rice 500 Orange Money';
+    expect(vocab.hints).not.toContain('Isatu');
+    expect(spokenSale([slip, sale], vocab)).toMatchObject({ action: 'sale', qty: 2, amount: 50000, name: '' });
+    expect(spokenSale([slip], vocab)).toBeNull();
+    expect(spokenSale([slip, sale.replace('500', '600')], vocab)).toBeNull();
+    const entry = { ...parseLocal(sale, known), action: 'sale' as const, name: 'Isatu Conteh' };
+    expect(reviewSpeech(entry, [slip], vocab, true).result.name).toBe('');
+    expect(reviewSpeech({ ...entry, action: 'payment_received' }, ['Isatu paid 500'], vocab, true).result.name).toBe('Isatu Conteh');
+  });
   it('recovers the A17 payment label but never silently assigns one or two bags', () => {
     expect(localEntry([phrases[95].text], vocab)).toMatchObject({ method: 'orange', qty: 0, amount: 50000 });
   });

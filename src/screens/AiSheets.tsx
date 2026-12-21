@@ -2,7 +2,7 @@
 import { useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { VoiceWords } from './VoiceWords';
-import { groupEntry, localEntry, reviewSpeech, shopVocabulary, wordKey, type Word } from '@/ai/shopSpeech';
+import { groupEntry, localEntry, spokenSale, reviewSpeech, shopVocabulary, wordKey, type Word } from '@/ai/shopSpeech';
 import { useMemo, useEffect, useRef, useState } from 'react';
 import { toDataUrl } from '@/lib/image';
 import { canSpeak, sayMoney, speak } from '@/lib/speak';
@@ -46,6 +46,8 @@ export function VoiceSheet() {
   const [fromPrice, setFromPrice] = useState(false);
   const [voiceErr, setVoiceErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [voicePreview, setVoicePreview] = useState(false);
+  const [customer, setCustomer] = useState('');
   const [result, setResult] = useState<Parsed | null>(null);
   const [smart, setSmart] = useState(false);
   const storageKey = wordKey(ctx.orgId, ctx.memberId);
@@ -76,6 +78,7 @@ export function VoiceSheet() {
 
   const understand = async (input = text, local: Parsed | null = null, versions = [input], spoken = false) => {
     if (!input.trim() || busy || saving) return;
+    setVoicePreview(spoken); setCustomer('');
     setChoice(null); setGroup(false); setResult(null);
     if (versions.some(groupEntry)) { setGroup(true); return; }
     setBusy(true);
@@ -123,23 +126,24 @@ export function VoiceSheet() {
     rec.current = null;
     setVoice('stt'); setLevel(0);
     try {
-      // Customer and product names help Whisper spell them right; the AI then fixes any remaining slips.
+      // Keep customer names out of transcription hints.
       const hints = vocab.hints;
       const { text: first, alt, krio } = await transcribe(await current.stop(), i18n.language, hints);
       const heard = first || alt || krio;
       if (!heard) throw new Error('voice.tooShort');
       setText(heard);
       const versions = [first, alt, krio];
-      const local = localEntry(versions, vocab);
-      const said = !local && !versions.some(groupEntry) && smart && navigator.onLine ? await fixTranscript(heard, book, 3000, first ? alt : '', heard === krio ? '' : krio) : heard;
+      const local = spokenSale(versions, vocab) ?? localEntry(versions, vocab);
+      // For sales, parse the original transcript once instead of rewriting it first.
+      const saleCue = versions.some(line => /^(?:a |i )?(?:s[eɛ]l|sell|sold) /i.test(line.trim()));
+      const said = !local && !saleCue && !versions.some(groupEntry) && smart && navigator.onLine ? await fixTranscript(heard, book, 3000, first ? alt : '', heard === krio ? '' : krio) : heard;
       if (!said) throw new Error('voice.tooShort');
       setText(said); setResult(null); setVoice('idle');
       haptic(15);
       understand(said, local, versions, true);
     } catch (e) {
       setVoice('idle');
-      const key = voiceErrorKey(e);
-      setVoiceErr(t(key === 'voice.failed' && /limit|busy/i.test(e instanceof Error ? e.message : '') ? 'voice.busy' : key));
+      setVoiceErr(t(voiceErrorKey(e)));
     }
   };
 
@@ -163,6 +167,11 @@ export function VoiceSheet() {
       if (key === 'voice.denied' || key === 'voice.noMic' || !browserListen()) setVoiceErr(t(key));
     }
   };
+  const entryFor = (as: SaveAs): Parsed => {
+    const r = { ...result!, action: as };
+    if (voicePreview && as === 'sale' && r.method !== 'credit') r.name = customer;
+    return r;
+  };
   const saleItems = (r: Parsed) => {
     const p = r.item && findByName(book.products, r.item);
     return p ? [{ product_id: p.id, name: p.name, qty: r.qty || 1, price: r.amount ? Math.round(r.amount / (r.qty || 1)) : p.price }] : [];
@@ -171,7 +180,7 @@ export function VoiceSheet() {
   const save = async (as: SaveAs = suggested) => {
     if (!result || blocked || savingRef.current) return;
     savingRef.current = true; setSaving(true);
-    const r: Parsed = { ...result, action: as };
+    const r = entryFor(as);
     // Never silently turn a credit sale into a cash sale.
     if (as === 'sale' && r.method === 'credit' && !r.name) { setUnclearMethod(true); savingRef.current = false; setSaving(false); return; }
     try {
@@ -199,7 +208,7 @@ export function VoiceSheet() {
     } catch (e) { fail(e); } finally { savingRef.current = false; setSaving(false); }
   };
   const edit = (as: SaveAs = suggested) => {
-    const r: Parsed = { ...result!, action: as };
+    const r = entryFor(as);
     if (r.action === 'sale') openSheet(t('cash.newSale'), <SaleSheet prefill={{ items: saleItems(r), amount: r.amount, method: r.method, customer: r.name, note: r.item }} />);
     else if (r.action === 'purchase') openSheet(t('ai.scanTitle'), <ScanSheet prefill={{ kind: 'purchase', vendor: '', date: '', category: 'stock', total: r.amount,
       items: [{ name: r.item || r.note, qty: r.qty || 1, price: Math.round(r.amount / (r.qty || 1)) }] }} />);
@@ -250,7 +259,12 @@ export function VoiceSheet() {
       {result && (valid ? (
         <div className="card flat stack" data-testid="ai-preview" ref={previewRef}>
           <div className="row between"><span>{t('common.total')}</span><b>{formatMoney(result.amount)}</b></div>
-          {result.name && <div className="row between"><span>{t('ai.person')}</span><b>{result.name}</b></div>}
+          {voicePreview && selected === 'sale' && result.method !== 'credit' ? <label>{t('ai.person')}
+            <select data-testid="voice-customer" value={customer} onChange={e => setCustomer(e.target.value)}>
+              <option value="">—</option>
+              {book.contacts.map(c => <option key={c.id} value={c.name}>{c.name}</option>)}
+            </select>
+          </label> : result.name && <div className="row between"><span>{t('ai.person')}</span><b>{result.name}</b></div>}
           {stockEntry && <label>{t('common.item')}
             <select data-testid="voice-product" value={result.item} onChange={e => {
               setResult({ ...result, item: e.target.value, qty: 0 });

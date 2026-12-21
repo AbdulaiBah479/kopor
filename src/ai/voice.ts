@@ -19,6 +19,9 @@ export function voiceErrorKey(e: unknown): string {
   if (name === 'NotFoundError' || name === 'OverconstrainedError' || msg === 'audio-capture') return 'voice.noMic';
   if (name === 'NotReadableError') return 'voice.busyMic';
   if (msg === 'voice.tooShort' || msg === 'no-speech') return 'voice.tooShort';
+  // The anonymous daily limit message also contains "network".
+  if (/daily .*limit reached/i.test(msg)) return 'voice.dailyLimit';
+  if (/voice service is busy/i.test(msg)) return 'voice.busy';
   if (!navigator.onLine || /network|fetch|offline/i.test(msg)) return 'voice.needNet';
   return 'voice.failed';
 }

@@ -24,3 +24,9 @@ Recording is optional. Explain purpose, access, withdrawal and deletion date to 
 ## Maintenance
 
 Run `npm run test`, `npm run build`, `npm run size`, `npm run test:e2e` and `node tests/e2e/krio-lab.mjs`. The 100 authored cases in tests/fixtures/krio-shop.json check interpretation of text. The browser tests use simulated input. Neither measures accent accuracy or live network latency. Add a redacted regression case before changing a rule in src/ai/shopSpeech.ts. Rebuild the standalone lab after changing prompts.
+
+## Samsung A17 follow-up · 21 December 2026
+
+Build 126 installed over 125. The first rice attempt reported a busy service. A separate synthetic English request from the PC took 10.5 seconds and succeeded. The phone retry took an estimated 5–15 seconds and incorrectly assigned Isatu as customer. The exact provider failure and the original transcripts are unknown.
+
+On the next build, check that a spoken paid sale starts with the customer blank. Choose a customer explicitly if needed. Verify that a genuine repayment still suggests the named person. Check the same rice sale with no customer and cancel. Time three attempts separately from Stop to text and from text to preview. Log the network type and any failures. Transcription still depends on the network. Matching sale transcripts can avoid follow-up requests, and a sale cue skips the extra transcript rewrite. Daily allowance exhaustion now has a separate message.

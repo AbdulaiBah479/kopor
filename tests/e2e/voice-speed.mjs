@@ -15,6 +15,9 @@ try {
     if (!new URL(req.url()).pathname.endsWith('/functions/v1/ai')) return req.url().startsWith('http://127.0.0.1:4189/') ? route.continue() : route.abort();
     const speech = req.headers()['content-type']?.includes('multipart');
     calls.push(speech ? 'speech' : 'interpretation');
+    if (speech && calls.length > 1) return route.fulfill({ json: {
+      text: 'Isatu tu bag rice 500 Orange Money', alt: 'A sɛl tu bag rice 500 Orange Money'
+    } });
     return route.fulfill({ json: { text: 'Mohamed dɔn pe tri tawzin.', alt: 'Mohamed don pay 3000' } });
   });
   await page.goto('http://127.0.0.1:4189/');
@@ -50,6 +53,20 @@ try {
   assert.match(await page.getByTestId('ai-suggestion').innerText(), /Payment received/);
   assert.equal(await page.getByTestId('ai-save').getAttribute('data-action'), 'payment_received');
   console.log('Payment preview passed. One speech request, no extra AI requests.');
+  await mic.click();
+  await page.getByText(/Listening/).waitFor();
+  await page.waitForTimeout(1800);
+  await mic.click();
+  const customer = page.getByTestId('voice-customer');
+  await customer.waitFor();
+  assert.equal(await customer.inputValue(), '');
+  assert.equal(await page.getByTestId('voice-qty').inputValue(), '2');
+  assert.equal(await page.getByTestId('voice-method').inputValue(), 'orange');
+  await customer.selectOption({ index: 1 });
+  assert.ok(await customer.inputValue());
+  await customer.selectOption('');
+  assert.deepEqual(calls, ['speech', 'speech']);
+  console.log('A17 sale has no automatic customer and no follow-up requests.');
   // Replay the actual A17 mishearing. Selecting a category must never write a record.
   const countSales = () => page.evaluate(() => new Promise((resolve, reject) => {
     const req = indexedDB.open('kopor2');
@@ -90,7 +107,7 @@ try {
   await panel.getByText(/raisi → Rice/).waitFor({ state: 'hidden' });
   await page.getByTestId('ai-preview').getByRole('button', { name: 'Cancel' }).click();
   await page.getByTestId('voice-form').waitFor({ state: 'hidden' });
-  assert.deepEqual(calls, ['speech']);
+  assert.deepEqual(calls, ['speech', 'speech']);
   assert.equal(await countSales(), before);
   console.log('A17 quantity review, local words, cancel and no extra AI calls passed.');
 } finally {
