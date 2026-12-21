@@ -1,4 +1,4 @@
-// Simulated camera. Use the bundled decoder on an actual QR pattern, without device permissions.
+// Simulated camera. Use the bundled decoder on QR and EAN-13 patterns, without device permissions.
 import { strict as assert } from 'node:assert';
 import { preview } from 'vite';
 import { chromium } from 'playwright-core';
@@ -12,8 +12,13 @@ try {
   page.setDefaultTimeout(12000);
   const code = '1234567890128';
   await page.addInitScript(image => {
-    Object.defineProperty(window, 'BarcodeDetector', { value: undefined });
-    navigator.mediaDevices.getUserMedia = async () => {
+    Object.defineProperty(window, 'BarcodeDetector', { value: class {
+      async detect() { return []; } // Android can claim support yet never return a result.
+    } });
+    let scans = 0;
+    navigator.mediaDevices.getUserMedia = async constraints => {
+      const current = ++scans;
+      window.requestedWidth = constraints.video.width.ideal;
       const img = new Image();
       img.src = image;
       await img.decode();
@@ -23,12 +28,20 @@ try {
       const ctx = canvas.getContext('2d');
       ctx.fillStyle = 'white';
       ctx.fillRect(0, 0, 640, 480);
-      ctx.drawImage(img, 160, 80);
+      const draw = () => {
+        if (current === 1) return ctx.drawImage(img, 160, 80);
+        // EAN-13 4006381333931, with white margins and four pixels per module.
+        ctx.fillStyle = 'black';
+        [...'10100011010100111010111101111010001001011001101010100001010000101000010111010010000101100110101'].forEach((bar, i) => {
+          if (bar === '1') ctx.fillRect(130 + i * 4, 160, 4, 160);
+        });
+      };
+      draw();
       const stream = canvas.captureStream(10);
       window.testTrack = stream.getVideoTracks()[0];
       const timer = setInterval(() => {
         if (window.testTrack.readyState === 'ended') clearInterval(timer);
-        else ctx.drawImage(img, 160, 80);
+        else draw();
       }, 100);
       return stream;
     };
@@ -43,10 +56,17 @@ try {
   }
   await page.goto(base + '#/stock');
   await page.getByRole('button', { name: 'Scan to find' }).click();
+  await page.locator('video').waitFor();
+  assert.ok(await page.locator('video').evaluate(v => v.clientHeight >= 360));
   await page.waitForFunction(expected => [...document.querySelectorAll('input')].some(i => i.value === expected), code);
   assert.equal(await page.locator('video').count(), 0);
   await page.waitForFunction(() => window.testTrack.readyState === 'ended');
-  console.log('Stock search decoded the sample QR and released the simulated camera.');
+  assert.equal(await page.evaluate(() => window.requestedWidth), 1280);
+  await page.getByRole('button', { name: 'Scan to find' }).click();
+  await page.waitForFunction(() => [...document.querySelectorAll('input')].some(i => i.value === '4006381333931'));
+  await page.waitForFunction(() => window.testTrack.readyState === 'ended');
+  assert.match(await page.getByTestId('scan-result').innerText(), /Barcode read.*No matching product/);
+  console.log('QR and EAN-13 passed with an unresponsive native detector. Both camera tracks released.');
 } finally {
   await browser.close();
   await server.close();

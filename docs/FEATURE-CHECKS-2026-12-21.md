@@ -26,3 +26,11 @@ After building, run `node tests/e2e/backup-restore.mjs` or the regular `npm run 
 ## Remaining field checks
 
 Test the corrected Android build separately. Real provider settlement, multi-device sync, staff invitations, notification delivery, physical printing and live shop pilots were outside this run. Keep voice latency and recognition for last.
+
+## A17 scanner follow-up
+
+The tester reported that the old preview stayed open when aimed at a barcode on another phone. A17 build 128 displayed 352 by 160 CSS pixels with a 480 by 640 rear camera feed. Increasing the preview alone did not resolve the issue.
+
+The update requests higher camera resolution, uses a taller preview and tries bundled ZXing on the same stream when the native detector stays silent. Stock distinguishes a recognized code with no shop match from a pending scan. Run node tests/e2e/stock-camera.mjs to replay EAN-13 and QR patterns with a simulated silent native detector. Both reached search and released the camera in Chrome.
+
+For a physical check, display Scanner-Test.html from Kopor-Pilot on a second screen. Scan the striped code from Stock → Scan to find. Expect 4006381333931, then try the QR pattern separately and expect 1234567890128. Do not save a product. Record the physical result separately from the simulated check.
