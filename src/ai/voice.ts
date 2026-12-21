@@ -22,7 +22,9 @@ export function voiceErrorKey(e: unknown): string {
   // The anonymous daily limit message also contains "network".
   if (/daily .*limit reached/i.test(msg)) return 'voice.dailyLimit';
   if (/voice service is busy/i.test(msg)) return 'voice.busy';
-  if (!navigator.onLine || /network|fetch|offline/i.test(msg)) return 'voice.needNet';
+  if (navigator.onLine === false) return 'voice.needNet';
+  if (name === 'TimeoutError' || name === 'AbortError' || /timed? ?out|request aborted/i.test(msg)) return 'voice.timeout';
+  if (/network|fetch|offline|failed to send a request|voice.needCloud/i.test(msg)) return 'voice.unreachable';
   return 'voice.failed';
 }
 
@@ -107,6 +109,8 @@ export async function transcribe(recorded: Blob, lang: string, hints = ''): Prom
   const { data, error } = await sb.functions.invoke('ai', { body: form, timeout: 32_000 });
   if (error) {
     const body = await (error as { context?: Response }).context?.json?.().catch(() => null);
+    // Supabase wraps transport errors and keeps the original cause in context.
+    if (error.context instanceof Error) throw error.context;
     throw new Error(body?.error ?? error.message);
   }
   return { text: String(data?.text ?? '').trim(), alt: String(data?.alt ?? '').trim(), krio: String(data?.krio ?? '').trim() };

@@ -27,6 +27,12 @@ const methods: [Parsed['method'], RegExp][] = [
   ['credit', /\b(?:pan tros|on credit|credit|kredit|trust)\b/],
 ];
 
+// Only normalize the A17 currency slip immediately after a numeric amount.
+export function normalizeShopSpeech(text: string) {
+  return text.replace(/(\d)\s+(?:yunz|lyonz)\b/gi, '$1 leones')
+    .replace(/\b(?:orani|orinj)\s+(?:moni|mone|money)\b/gi, 'Orange Money');
+}
+
 const plain = (text: string) => cleanWord(text).replace(/(\d),(?=\d{3}\b)/g, '$1').replace(/[,!?;:]|[.](?!\d)|-/g, ' ').replace(/\s+/g, ' ').trim();
 function quantity(word: string) {
   if (/^[1-9]\d{0,3}$/.test(word)) return Number(word);

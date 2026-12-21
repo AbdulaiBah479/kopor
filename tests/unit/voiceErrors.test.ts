@@ -10,3 +10,18 @@ it.each([
 ])('explains %s', (message, key) => {
   expect(voiceErrorKey(new Error(message))).toBe(key);
 });
+
+it.each([
+  [true, 'Failed to fetch', 'voice.unreachable'],
+  [true, 'Failed to send a request to the Edge Function', 'voice.unreachable'],
+  [true, 'network', 'voice.unreachable'],
+  [true, 'Request timed out', 'voice.timeout'],
+  [false, 'Failed to fetch', 'voice.needNet'],
+])('online=%s with %s shows %s', (onLine, message, expected) => {
+  vi.stubGlobal('navigator', { onLine });
+  try {
+    expect(voiceErrorKey(new Error(message))).toBe(expected);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

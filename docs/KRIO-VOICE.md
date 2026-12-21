@@ -30,3 +30,11 @@ Run `npm run test`, `npm run build`, `npm run size`, `npm run test:e2e` and `nod
 Build 126 installed over 125. The first rice attempt reported a busy service. A separate synthetic English request from the PC took 10.5 seconds and succeeded. The phone retry took an estimated 5–15 seconds and incorrectly assigned Isatu as customer. The exact provider failure and the original transcripts are unknown.
 
 On the next build, check that a spoken paid sale starts with the customer blank. Choose a customer explicitly if needed. Verify that a genuine repayment still suggests the named person. Check the same rice sale with no customer and cancel. Time three attempts separately from Stop to text and from text to preview. Log the network type and any failures. Transcription still depends on the network. Matching sale transcripts can avoid follow-up requests, and a sale cue skips the extra transcript rewrite. Daily allowance exhaustion now has a separate message.
+
+## Android upgrade and transcription · 21 December 2026
+
+The A17 reported online on validated Wi-Fi. Android had installed 127, but the active page was still from 126. Its local cloud module returned 404. The voice warning appeared before a speech request could start. A full app restart activated the waiting worker. The 127 module loaded with HTTP 200 and the tester confirmed live speech worked again. Do not clear app storage for this symptom.
+
+After restart the preview left the customer blank, showed 500 and requested a quantity and method. The tester reported “yunz” and “orani moni”. The recording was interpreted as “su bag”, which does not establish a quantity. The successful request took about 4.4 seconds, with a separate request ending after about 5 seconds. These are request durations, not a measured Stop-to-preview interval.
+
+For future APKs the Android workflow serves a retiring worker at the old URL. Native startup skips web worker registration. Web builds retain offline caching. Run node tests/e2e/android-upgrade.mjs to check migration in Chrome. On the next device upgrade verify the active page matches the APK, the cloud module loads on first launch, the locally saved demo sale remains and the web app still reopens offline. The new transcription rules and worker migration still need device testing.

@@ -2,7 +2,7 @@
 import { useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { VoiceWords } from './VoiceWords';
-import { groupEntry, localEntry, spokenSale, reviewSpeech, shopVocabulary, wordKey, type Word } from '@/ai/shopSpeech';
+import { groupEntry, localEntry, normalizeShopSpeech, spokenSale, reviewSpeech, shopVocabulary, wordKey, type Word } from '@/ai/shopSpeech';
 import { useMemo, useEffect, useRef, useState } from 'react';
 import { toDataUrl } from '@/lib/image';
 import { canSpeak, sayMoney, speak } from '@/lib/speak';
@@ -113,7 +113,7 @@ export function VoiceSheet() {
     let heard = '';
     r.onresult = (e) => { heard = Array.from(e.results).map((x) => x[0].transcript).join(' '); setText(heard); };
     r.onerror = (e) => setVoiceErr(t(voiceErrorKey(new Error(e.error))));
-    r.onend = () => { browserRec.current = null; setVoice('idle'); if (heard.trim()) understand(heard, null, [heard], true); };
+    r.onend = () => { browserRec.current = null; setVoice('idle'); if (heard.trim()) { const input = normalizeShopSpeech(heard); setText(input); understand(input, null, [input], true); } };
     browserRec.current = r;
     setVoiceErr(''); setVoice('browser');
     r.start();
@@ -128,11 +128,12 @@ export function VoiceSheet() {
     try {
       // Keep customer names out of transcription hints.
       const hints = vocab.hints;
-      const { text: first, alt, krio } = await transcribe(await current.stop(), i18n.language, hints);
+      const speech = await transcribe(await current.stop(), i18n.language, hints);
+      const versions = [speech.text, speech.alt, speech.krio].map(normalizeShopSpeech);
+      const [first, alt, krio] = versions;
       const heard = first || alt || krio;
       if (!heard) throw new Error('voice.tooShort');
       setText(heard);
-      const versions = [first, alt, krio];
       const local = spokenSale(versions, vocab) ?? localEntry(versions, vocab);
       // For sales, parse the original transcript once instead of rewriting it first.
       const saleCue = versions.some(line => /^(?:a |i )?(?:s[eɛ]l|sell|sold) /i.test(line.trim()));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupEntry, spokenSale, localEntry, reviewSpeech, shopVocabulary, validWord, wordKey } from '@/ai/shopSpeech';
+import { groupEntry, normalizeShopSpeech, spokenSale, localEntry, reviewSpeech, shopVocabulary, validWord, wordKey } from '@/ai/shopSpeech';
 import { parseLocal } from '@/ai/parser';
 import { getMeta, setMeta } from '@/db/repo';
 import { removeOrgFromDevice } from '@/domain/org';
@@ -27,6 +27,12 @@ describe('Krio shop phrases (written fixtures)', () => {
 });
 
 describe('voice safeguards', () => {
+  it('normalizes the A17 currency and payment phrases without guessing the quantity', () => {
+    const input = normalizeShopSpeech('A sel su bag rɛs fɔ 500 yunz, orani moni.');
+    expect(input).toBe('A sel su bag rɛs fɔ 500 leones, Orange Money.');
+    expect(localEntry([input], vocab)).toMatchObject({ method: 'orange', qty: 0, amount: 50000 });
+    expect(normalizeShopSpeech('Yunz paid Orani 500 cash')).toBe('Yunz paid Orani 500 cash');
+  });
   it('requires corroboration for a name that sounds like a sale and keeps repayments intact', () => {
     const sale = 'A sel tu bag rice 500 Orange Money';
     const slip = 'Isatu tu bag rice 500 Orange Money';

@@ -58,6 +58,7 @@ const v3: V3Dict = {
     noMic: 'Aucun micro trouvé sur cet appareil.', busyMic: 'Une autre application utilise le micro. Fermez-la et réessayez.',
     tooShort: 'C’était trop court. Touchez le micro, parlez, puis touchez à nouveau.', needNet: 'La voix a besoin d’internet. Vous pouvez taper ; Kopor comprend aussi hors ligne.',
     needCloud: 'La voix a besoin d’une connexion Internet. Vous pouvez taper.', needHttps: 'Le micro ne marche que si Kopor est ouvert par son lien sécurisé (https) ou l’application Kopor. Vous pouvez taper.', unsupported: 'Ce navigateur ne peut pas enregistrer. Ouvrez Kopor dans Chrome, ou tapez.',
+    unreachable: 'Kopor n’a pas pu joindre le service vocal. Réessayez ou saisissez votre opération.', timeout: 'Le service vocal a mis trop de temps à répondre. Réessayez ou saisissez votre opération.',
     dailyLimit: 'Le quota vocal du jour est épuisé. Saisissez votre opération ou réessayez après minuit UTC.',
     failed: 'Kopor n’a pas bien entendu. Réessayez ou tapez-le.', busy: 'Le service vocal est occupé. Tapez-le, ou réessayez dans une minute.',
   },

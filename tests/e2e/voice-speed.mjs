@@ -16,7 +16,7 @@ try {
     const speech = req.headers()['content-type']?.includes('multipart');
     calls.push(speech ? 'speech' : 'interpretation');
     if (speech && calls.length > 1) return route.fulfill({ json: {
-      text: 'Isatu tu bag rice 500 Orange Money', alt: 'A sɛl tu bag rice 500 Orange Money'
+      text: 'Isatu tu bag rice 500 yunz orani moni', alt: 'A sɛl tu bag rice 500 leones Orange Money'
     } });
     return route.fulfill({ json: { text: 'Mohamed dɔn pe tri tawzin.', alt: 'Mohamed don pay 3000' } });
   });
@@ -60,6 +60,7 @@ try {
   const customer = page.getByTestId('voice-customer');
   await customer.waitFor();
   assert.equal(await customer.inputValue(), '');
+  assert.match(await page.locator('#voice-text').inputValue(), /500 leones Orange Money/);
   assert.equal(await page.getByTestId('voice-qty').inputValue(), '2');
   assert.equal(await page.getByTestId('voice-method').inputValue(), 'orange');
   await customer.selectOption({ index: 1 });

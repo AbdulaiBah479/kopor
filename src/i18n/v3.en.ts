@@ -56,6 +56,7 @@ const v3 = {
     noMic: 'No microphone was found on this device.', busyMic: 'Another app is using the microphone. Close it and try again.',
     tooShort: 'That was too short. Tap the microphone, speak, then tap again.', needNet: 'Voice needs internet. You can type it instead; Kopor still understands it offline.',
     needCloud: 'Voice needs an internet connection. You can type instead.', needHttps: 'The microphone only works when Kopor is opened from its secure (https) link or the Kopor app. You can type instead.', unsupported: 'This browser cannot record audio. Open Kopor in Chrome, or type instead.',
+    unreachable: 'Kopor couldn’t reach the voice service. Try again or type your entry.', timeout: 'The voice service took too long. Try again or type your entry.',
     dailyLimit: 'Today’s voice allowance is used up. Type your entry or try again after midnight UTC.',
     failed: 'Kopor could not hear that clearly. Please try again or type it.', busy: 'Voice is busy right now. Please type it, or try again in a minute.',
   },
