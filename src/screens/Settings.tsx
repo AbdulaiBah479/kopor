@@ -338,7 +338,7 @@ function BackupCard() {
       <div className="small muted">{t('settings.backupHelp')}</div>
       <Field label={t('settings.backupPassword')}><input type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" /></Field>
       <div className="btn-row">
-        <button className="btn" onClick={download}><Icon name="download" size={18} /> {t('settings.download')}</button>
+        <button className="btn" onClick={() => download().catch(fail)}><Icon name="download" size={18} /> {t('settings.download')}</button>
         <label className="btn"><Icon name="upload" size={18} /> {t('settings.restore')}<input type="file" accept=".json,application/json" hidden onChange={(e) => restore(e.target.files?.[0])} /></label>
       </div>
     </div>

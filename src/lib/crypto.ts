@@ -9,7 +9,17 @@ export function uuid(): string {
 }
 
 const enc = new TextEncoder();
-const b64 = (buf: ArrayBuffer | Uint8Array) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+// Keep each call below browser argument limits. Multiples of three ensure
+// only the final Base64 block can have padding, preserving the backup format.
+function b64(buf: ArrayBuffer | Uint8Array) {
+  const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+  const block = 3 * 4096;
+  const parts: string[] = [];
+  for (let i = 0; i < bytes.length; i += block) {
+    parts.push(btoa(String.fromCharCode(...bytes.subarray(i, i + block))));
+  }
+  return parts.join('');
+}
 const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const randomBytes = (n: number) => crypto.getRandomValues(new Uint8Array(n));
 
