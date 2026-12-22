@@ -40,6 +40,11 @@ describe('crypto', () => {
     expect(await decryptText(blob, 'pw')).toBe('hello kopor');
     await expect(decryptText(blob, 'nope')).rejects.toThrow();
   });
+  it('round-trips a large multilingual backup across Base64 blocks', async () => {
+    const text = 'Kopor • rɛs • ₤ 500 • '.repeat(22000);
+    const blob = await encryptText(text, 'demo-only');
+    expect(await decryptText(blob, 'demo-only')).toBe(text);
+  });
   it('makes stable codes and valid uuids', () => {
     expect(refCode('abc')).toBe(refCode('abc'));
     expect(uuid()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);

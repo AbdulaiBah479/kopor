@@ -201,11 +201,11 @@ export function SaleSheet({ prefill = {} }: { prefill?: { items?: Partial<LineIt
   );
 }
 
-export function ExpenseSheet({ prefill = {} }: { prefill?: { amount?: number; category?: string; note?: string } }) {
+export function ExpenseSheet({ prefill = {} }: { prefill?: { amount?: number; category?: string; note?: string; method?: Method } }) {
   const { t } = useTranslation();
   const { ctx } = useApp();
   const { closeSheet, toast, fail } = useOverlay();
-  const [f, setF] = useState<{ amount: number; category: string; method: Method; note: string; date: string; usdKey?: number }>({ amount: prefill.amount ?? 0, category: prefill.category ?? 'other', method: 'cash', note: prefill.note ?? '', date: today() });
+  const [f, setF] = useState<{ amount: number; category: string; method: Method; note: string; date: string; usdKey?: number }>({ amount: prefill.amount ?? 0, category: prefill.category ?? 'other', method: prefill.method ?? 'cash', note: prefill.note ?? '', date: today() });
   return (
     <form className="form" data-testid="expense-form" onSubmit={async (e) => {
       e.preventDefault();

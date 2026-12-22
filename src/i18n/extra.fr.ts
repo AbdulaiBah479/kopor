@@ -68,7 +68,8 @@ const extra: ExtraDict = {
   },
   export: { title: 'Export', help: 'Téléchargez toutes vos données dans un fichier Excel (ouvre aussi dans Google Sheets).', excel: 'Télécharger le fichier Excel', pdf: 'Partager en PDF', roundCol: 'Tour' },
   scan: {
-    scan: 'Scanner un code-barres', find: 'Scanner pour trouver', help: 'Pointez la caméra vers le code-barres.', denied: 'Autorisez la caméra pour scanner.',
+    read: 'Code-barres lu.', noMatch: 'Code-barres lu. Aucun produit correspondant dans cette boutique.',
+    scan: 'Scanner un code-barres', find: 'Scanner pour trouver', help: 'Centrez le code-barres avec les deux marges blanches. Inclinez pour éviter les reflets.', denied: 'Autorisez la caméra pour scanner.',
     noCamera: 'Aucune caméra disponible.', notFound: 'Aucun produit avec le code {{code}}. Ajoutez-le d’abord dans Stock.',
   },
   tour: {

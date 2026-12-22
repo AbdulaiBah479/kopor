@@ -47,7 +47,7 @@ export function WeekCard({ book }: { book: Book }) {
       </div>
       {att.size > 0 && <div className="small">{t('week.attendance')}: {[...att.entries()].map(([id, r]) => `${name(id)} ${t('week.lateAbsent', { late: r.late, absent: r.absent })}`).join(' · ')}</div>}
       <div className="small">{people.length ? `${t('week.warnings')}: ${people.map((p) => `${p.who.split(' ')[0]} ×${p.count}`).join(' · ')}` : t('week.noWarnings')}</div>
-      <Link className="small" to="/watch">{t('week.open')}</Link>
+      <Link className="small flex min-h-11 items-center" to="/watch">{t('week.open')}</Link>
     </section>
   );
 }
