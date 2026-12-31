@@ -39,3 +39,12 @@ describe('repeat invoices', () => {
     expect(repeatsDue(await book())).toHaveLength(0);
   });
 });
+
+describe('repeat dates', () => {
+  it('an invoice of the 31st stays on the last day of each month, and never drifts to the 28th', async () => {
+    const { nextRepeat } = await import('@/domain/repeat');
+    const dates = ['2026-10-31'];
+    for (let i = 0; i < 6; i++) dates.push(nextRepeat('2026-10-31', dates[dates.length - 1]!));
+    expect(dates).toEqual(['2026-10-31', '2026-11-30', '2026-12-31', '2027-01-31', '2027-02-28', '2027-03-31', '2027-04-30']);
+  });
+});
