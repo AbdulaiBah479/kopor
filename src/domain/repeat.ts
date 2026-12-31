@@ -11,6 +11,12 @@ import { createInvoice, isQuote } from './invoices';
 import { monthsLater } from './instalments';
 import type { Book } from './book';
 
+/** Whole calendar months from a to b ('2026-10-31' to '2026-12-30' is 2). */
+const monthsFrom = (a: string, b: string) => (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7));
+/** The month after `current`, counted from the first invoice's day: an invoice of the 31st is due on the last day of
+ *  short months and back on the 31st after them (counting from the previous month made it drift to the 28th). */
+export const nextRepeat = (first: string, current: string) => monthsLater(first, monthsFrom(first, current) + 1);
+
 export const repeatsDue = (book: Book, now = today()) => book.invoices.filter((i) =>
   !i.deleted && i.repeat_every === 'month' && i.repeat_next && i.repeat_next <= now && i.status !== 'void' && !isQuote(i));
 
@@ -47,7 +53,7 @@ export async function runRepeats(ctx: Ctx, book: Book, now = today()): Promise<I
         customer: tpl.customer, phone: tpl.phone, items: tpl.items.map(({ product_id, name, qty, price, cost }) => ({ product_id, name, qty, price, cost })),
         date: next, dueDate: addDays(next, dueAfter), notes: tpl.notes, paid: false, discount: tpl.discount ?? 0,
       }));
-      next = monthsLater(next, 1);
+      next = nextRepeat(tpl.date, next);
       await update(ctx, 'invoices', tpl.id, { repeat_next: next }, `Repeat invoice for ${tpl.customer}`);
     }
   }
