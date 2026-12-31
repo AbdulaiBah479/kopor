@@ -34,6 +34,7 @@ export function StockList() {
   const soonOf = (id: string) => soon.find((x) => x.product.id === id);
   const owed = supplierDebts(book);
   const [q, setQ] = useState('');
+  const [scanned, setScanned] = useState(false);
   const levels = useMemo(() => stockLevels(book), [book]);
   const lowCount = book.products.filter((p) => isLow(p, levels.get(p.id) ?? 0)).length;
   const rows = book.products
@@ -68,8 +69,11 @@ export function StockList() {
         </button>
       )}
       <Seg value={filter} onChange={setFilter} options={[['all', t('common.all')], ['low', t('stock.lowTab')], ...(soon.length ? [['expiring', t('pack.expiringTab')] as [typeof filter, string]] : [])]} />
-      <Search value={q} onChange={setQ} placeholder={t('stock.searchPh')} />
-      <ScanToggle onCode={setQ} label={t('scan.find')} />
+      <Search value={q} onChange={value => { setScanned(false); setQ(value); }} placeholder={t('stock.searchPh')} />
+      <ScanToggle onCode={code => { setFilter('all'); setQ(code); setScanned(true); }} label={t('scan.find')} />
+      {scanned && <div role="status" className="small" data-testid="scan-result">
+        {t(rows.length ? 'scan.read' : 'scan.noMatch')}
+      </div>}
       {can('stock') && book.products.length > 0 && <button type="button" className="btn tinted block" data-testid="stock-count" onClick={() => openSheet(t('count.title'), <CountSheet />)}><Icon name="check" size={18} /> {t('count.title')}</button>}
       {can('stock') && <RestockCard />}
       {can('stock') && <PriceWatchCard />}
@@ -90,7 +94,7 @@ export function StockList() {
               <div className="amt num" data-qty={qty}>{qty}<small>{p.unit}</small></div>
             </button>
           );
-        }) : filter === 'low' || filter === 'expiring' ? <Empty icon="box" title={t('stock.allGood')} /> : <Empty icon="box" title={t('stock.noProducts')} text={t('stock.noProductsHelp')} />}
+        }) : scanned ? null : filter === 'low' || filter === 'expiring' ? <Empty icon="box" title={t('stock.allGood')} /> : <Empty icon="box" title={t('stock.noProducts')} text={t('stock.noProductsHelp')} />}
       </div>
       {owed.length > 0 && (
         <>

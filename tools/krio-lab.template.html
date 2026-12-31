@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Kopor · Krio field test</title>
+<style>
+*{box-sizing:border-box}body{background:#f3f6f2;color:#163a34;font:16px/1.5 system-ui;margin:0}
+main{width:min(750px,100%);padding:20px;margin:auto}section{border:1px solid #d7e4dc;background:white;padding:18px;border-radius:14px;margin:14px 0}
+header,.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+header{font-weight:750;color:#09664f}h1{font-size:1.45em;line-height:1.25}h2{font-size:1.1em}small{font-size:.85em}
+button,select,input{font:inherit;padding:10px;border:1px solid #7fa69a;border-radius:9px;background:white;color:inherit;max-width:100%}
+input[type=checkbox]{width:20px;height:20px;vertical-align:middle}button{cursor:pointer}button:disabled{opacity:.55;cursor:auto}
+.primary{background:#006449;color:white}p{margin:10px 0}fieldset{border:none;padding:0;margin:0}
+#expected{border-left:4px solid #168365;padding:8px 12px;background:#ebf6f2}
+#prompt{font-size:1.3em;font-weight:600}audio[hidden]{display:none}audio{display:block;width:100%;margin:14px 0}
+label{display:block;margin:8px 0}input[type=number]{width:120px}
+</style>
+<main>
+<header>KOPOR / KRIO <small>LOCAL FIELD TEST</small></header>
+<h1>Check a spoken shop entry</h1>
+<p>Use a demo shop and fictional information. Say the line naturally in Kopor, then compare the preview below. Cancel before saving. This page works offline. Kopor itself may send speech to its cloud service.</p>
+<section>
+<div class="row"><button id="prev">Previous</button><label>Prompt <select id="pick"></select></label><button id="next">Next</button></div>
+<p id="prompt"></p><p id="expected"></p>
+<small>For an unclear quantity, pass only if Kopor asks you to check it. For Osusu, check the Groups handoff.</small>
+</section>
+<section>
+<h2>Score the preview</h2>
+<label>Test group <select id="cohort"><option>A</option><option>B</option><option>C</option><option>D</option></select></label>
+<small>Assign anonymous groups for different speakers or accents. Do not enter names. Keep scores separate by group.</small>
+<label>Result <select id="result"><option value="">Unscored</option><option>Correct</option><option>Wrong amount</option><option>Wrong quantity</option><option>Wrong product</option><option>Wrong method</option><option>Wrong customer</option><option>Wrong action</option><option>No response</option><option>Other error</option></select></label>
+<label>Seconds from Stop to preview <input id="time" type="number" min="0" max="600" step="0.1"></label>
+<div class="row"><button id="score" class="primary">Save score</button><button id="export">Download CSV</button></div>
+<p role="status" id="stats"></p><small>Scores stay in this tab until you export them. A new score replaces the previous one for that prompt and group.</small>
+</section>
+<section>
+<h2>Optional audio sample</h2>
+<p>Only record a consenting adult. Explain who will have access, the purpose, deletion date and how they can withdraw. A voice can identify someone. Do not publish recordings or put them in Git.</p>
+<label><input id="consent" type="checkbox"> The speaker agreed to a private local recording for this prompt.</label>
+<div class="row"><button id="record" class="primary" disabled>Record</button><button id="stop" disabled>Stop</button><button id="discard" disabled>Discard</button></div>
+<p id="status" role="status"></p>
+<audio id="player" controls hidden></audio>
+<button id="clip" disabled>Download sample</button>
+<p><small>Recording stops after 15 seconds. Changing prompts, unchecking consent or closing the tab discards the pending clip. Delete any downloaded copy separately.</small></p>
+</section>
+</main>
+<script>
+const examples = /*PHRASES*/[];
+const $ = id => document.getElementById(id);
+const scores = new Map();
+let recorder, url, timer, version = 0;
+examples.forEach((entry,i)=>$('pick').add(new Option((i+1)+' / '+examples.length, i)));
+const index = () => Number($('pick').value);
+const key = () => $('cohort').value + '-' + (index()+1);
+function stats(){
+  const group = $('cohort').value;
+  const rows = [...scores.values()].filter(r=>r.group===group);
+  const times = rows.filter(r=>r.seconds!=='').map(r=>Number(r.seconds)).sort((a,b)=>a-b);
+  const correct = rows.filter(r=>r.result==='Correct').length;
+  $('stats').textContent = group+' · '+correct+' correct out of '+rows.length+
+    (rows.length ? ' ('+Math.round(100*correct/rows.length)+'%)' : '')+
+    (times.length ? ' · Median '+Number(((times[Math.floor((times.length-1)/2)]+times[Math.floor(times.length/2)])/2).toFixed(2))+' s' : '');
+  $('export').disabled=!scores.size;
+}
+function discard(){
+  version++;
+  clearTimeout(timer);
+  if(recorder?.state==='recording')recorder.stop();
+  recorder?.stream.getTracks().forEach(track=>track.stop());
+  recorder=null;
+  if(url)URL.revokeObjectURL(url);
+  url=null;
+  $('player').removeAttribute('src');
+  $('player').hidden=true;
+  $('clip').disabled=$('stop').disabled=$('discard').disabled=true;
+  $('record').disabled=!$('consent').checked;
+  $('status').textContent='';
+}
+function show(){
+  $('consent').checked=false;discard();
+  const row=examples[index()];
+  $('prompt').textContent=row.text;
+  $('expected').textContent=Object.entries(row).filter(([k])=>k!=='text').map(([k,v])=>k+' = '+v).join(' · ');
+  $('prev').disabled=!index();$('next').disabled=index()===examples.length-1;
+  $('result').value=scores.get(key())?.result??'';
+  $('time').value=scores.get(key())?.seconds??'';
+  stats();
+}
+function download(link,name){
+  const a=document.createElement('a');a.href=link;a.download=name;a.click();
+}
+$('score').onclick=()=>{
+  if(!$('time').reportValidity())return;
+  if(!$('result').value)scores.delete(key());
+  else scores.set(key(),{group:$('cohort').value,prompt:index()+1,result:$('result').value,seconds:$('time').value});
+  stats();
+};
+$('export').onclick=()=>{
+  const csv=['group,prompt,result,seconds',...[...scores.values()].map(row=>Object.values(row).join(','))].join('\r\n');
+  const link=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  download(link,'kopor-scores.csv');setTimeout(()=>URL.revokeObjectURL(link),1000);
+};
+$('prev').onclick=()=>{$('pick').selectedIndex--;show()};
+$('next').onclick=()=>{$('pick').selectedIndex++;show()};
+$('cohort').onchange=$('pick').onchange=show;
+$('consent').onchange=$('discard').onclick=discard;
+$('record').onclick=async()=>{
+  if(!$('consent').checked)return;
+  discard();const id=version;
+  $('record').disabled=true;
+  let stream;
+  try {
+    stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    if(version!==id){stream.getTracks().forEach(t=>t.stop());return}
+    const rec=recorder=new MediaRecorder(stream);
+    rec.ondataavailable=e=>{
+      if(version!==id||!e.data.size)return;
+      url=URL.createObjectURL(e.data);
+      $('player').src=url;$('player').hidden=false;
+      $('clip').disabled=false;
+      $('status').textContent='Review the clip before downloading.';
+    };
+    rec.onstop=()=>stream.getTracks().forEach(t=>t.stop());
+    rec.start();$('status').textContent='Recording…';
+    $('stop').disabled=$('discard').disabled=false;
+    timer=setTimeout(()=>$('stop').click(),15000);
+  }catch{
+    stream?.getTracks().forEach(t=>t.stop());
+    if(id===version){discard();$('status').textContent='Microphone unavailable. You can still score the preview.'}
+  }
+};
+$('stop').onclick=()=>{clearTimeout(timer);if(recorder?.state==='recording')recorder.stop();$('stop').disabled=true};
+$('clip').onclick=()=>{if(url&&$('consent').checked)download(url,'kopor-sample-'+key()+'.'+(recorder.mimeType.includes('mp4')?'m4a':recorder.mimeType.includes('ogg')?'ogg':'webm'))};
+window.addEventListener('pagehide',discard);
+show();
+</script></html>

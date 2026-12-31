@@ -107,6 +107,7 @@ export async function checkPin(memberId: string, pin: string): Promise<boolean> 
 export async function removeOrgFromDevice(orgId: string) {
   const memberIds = (await db.members.where('org_id').equals(orgId).toArray()).map((m) => m.id);
   await db.transaction('rw', db.tables, async () => {
+    await db.meta.where('key').startsWith('voiceWords:' + orgId + ':').delete();
     for (const tb of SYNC_TABLES) await db.t(tb).where(tb === 'orgs' ? 'id' : 'org_id').equals(orgId).delete();
   });
   const pins = await getPins();

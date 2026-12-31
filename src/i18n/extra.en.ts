@@ -66,7 +66,8 @@ const extra = {
   },
   export: { title: 'Export', help: 'Download all your records as an Excel file (opens in Excel and Google Sheets).', excel: 'Download Excel file', pdf: 'Share PDF', roundCol: 'Round' },
   scan: {
-    scan: 'Scan barcode', find: 'Scan to find', help: 'Point the camera at the barcode.', denied: 'Allow camera access to scan.',
+    read: 'Barcode read.', noMatch: 'Barcode read. No matching product in this shop.',
+    scan: 'Scan barcode', find: 'Scan to find', help: 'Center the whole barcode, including both white edges. Tilt to avoid glare.', denied: 'Allow camera access to scan.',
     noCamera: 'No camera available on this device.', notFound: 'No product with code {{code}}. Add it in Stock first.',
   },
   tour: {

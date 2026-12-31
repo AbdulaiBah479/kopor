@@ -68,7 +68,8 @@ const extra: ExtraDict = {
   },
   export: { title: 'Ɛkspɔt', help: 'Dawnlod ɔl yu rɛkɔd as Excel fayl (i de opin na Excel ɛn Google Sheets).', excel: 'Dawnlod Excel fayl', pdf: 'Sheb PDF', roundCol: 'Rawnd' },
   scan: {
-    scan: 'Skan bakɔd', find: 'Skan fɔ fɛn', help: 'Pɔynt di kamɛra pan di bakɔd.', denied: 'Gri fɔ yuz kamɛra fɔ skan.',
+    read: 'Di skan dɔn wok.', noMatch: 'Di skan dɔn wok. No prɔdɔkt na dis shop mach di kɔd.',
+    scan: 'Skan bakɔd', find: 'Skan fɔ fɛn', help: 'Put di ɔl bakɔd na di midul wit di wait pat na di tu say dɛn. Ben am smɔl fɔ avɔyd layt.', denied: 'Gri fɔ yuz kamɛra fɔ skan.',
     noCamera: 'No kamɛra pan dis fon.', notFound: 'No prɔdak wit kod {{code}}. Ad am na Stɔk fɔs.',
   },
   tour: {

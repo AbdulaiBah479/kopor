@@ -47,6 +47,8 @@ jobs:
           VITE_SUPPORT_EMAIL: ${{ vars.VITE_SUPPORT_EMAIL }}
           VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
           VITE_APP_BUILD: ${{ github.run_number }} # the app compares it with the newest test build to offer updates
+      # Retire the old web worker on Android upgrades. Web builds keep Workbox.
+      - run: cp android-config/retire-worker.js dist/sw.js
       - name: Create Android project if missing
         run: test -d android || npx cap add android
       - name: Declare microphone, camera and location permissions (voice entry, receipt photos, barcodes, staff tap-in at the shop)

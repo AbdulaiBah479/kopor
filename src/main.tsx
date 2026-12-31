@@ -44,14 +44,16 @@ window.addEventListener('unhandledrejection', (e) => {
 });
 setTimeout(() => { try { sessionStorage.removeItem('kopor-stale-reload'); } catch { /* storage unavailable */ } }, 30_000);
 
-// Offline support (Workbox service worker via vite-plugin-pwa). New versions activate automatically.
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+// The APK already includes every chunk. A web worker can serve an older index
+// after an Android update, pointing dynamic imports at files absent from the APK.
+const nativeApp = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.();
+if (import.meta.env.PROD && !nativeApp && 'serviceWorker' in navigator) {
   import('virtual:pwa-register').then(({ registerSW }) => registerSW({ immediate: true })).catch(() => {});
 }
 navigator.storage?.persist?.();
 
 // Android app: tapping the morning reminder opens the screen it is about.
-if ((window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()) {
+if (nativeApp) {
   import('@capacitor/local-notifications').then(({ LocalNotifications }) =>
     LocalNotifications.addListener('localNotificationActionPerformed', (a) => {
       const url = (a.notification.extra as { url?: string } | undefined)?.url;

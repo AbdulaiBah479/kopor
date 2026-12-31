@@ -449,6 +449,7 @@
   .paid-box.paid { background: var(--good-soft); color: var(--good); }
   .paid-box.failed { background: var(--bad-soft); color: var(--bad); }
   .paid-box .spinner { width: 40px; height: 40px; border-radius: 50%; border: 4px solid var(--line, currentColor); border-top-color: var(--good); animation: spin 1s linear infinite; }
+  .barcode-camera { display: block; width: 100%; height: min(58dvh, 480px); object-fit: contain; background: #080b0c; border-radius: 14px; }
   .scan-preview { display: block; width: 100%; max-height: 160px; object-fit: contain; border-radius: 14px; background: var(--fill); }
   .audit-row .s { white-space: normal; }
 
