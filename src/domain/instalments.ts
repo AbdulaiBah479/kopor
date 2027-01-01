@@ -13,7 +13,7 @@ export interface Instalment { n: number; due: string; amount: number }
 /** The same day of the month, i months later; a day the month does not have (the 31st) falls on its last day. */
 export function monthsLater(first: string, i: number) {
   const y = Number(first.slice(0, 4)), m = Number(first.slice(5, 7)) - 1 + i, d = Number(first.slice(8, 10));
-  const year = y + Math.floor(m / 12), month = m % 12;
+  const year = y + Math.floor(m / 12), month = ((m % 12) + 12) % 12; // also counting back across a new year
   const day = Math.min(d, new Date(year, month + 1, 0).getDate());
   return `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }

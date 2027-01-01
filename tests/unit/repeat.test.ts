@@ -48,3 +48,12 @@ describe('repeat dates', () => {
     expect(dates).toEqual(['2026-10-31', '2026-11-30', '2026-12-31', '2027-01-31', '2027-02-28', '2027-03-31', '2027-04-30']);
   });
 });
+
+describe('months across a new year', () => {
+  it('counts back and forward over January without breaking', () => {
+    expect(monthsLater('2027-01-01', -2)).toBe('2026-11-01');
+    expect(monthsLater('2027-01-31', -1)).toBe('2026-12-31');
+    expect(monthsLater('2027-03-31', -13)).toBe('2026-02-28');
+    expect(monthsLater('2026-12-15', 1)).toBe('2027-01-15');
+  });
+});
