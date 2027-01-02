@@ -75,16 +75,16 @@ async function pull(orgId: string) {
   return pulled;
 }
 
-export async function merge(t: SyncTable, remote: Record<string, unknown>[]) {
-  await db.transaction('rw', db.t(t), async () => {
+export async function merge(t: SyncTable, remote: Record<string, unknown>[], target = db) {
+  await target.transaction('rw', target.t(t), async () => {
     for (const r of remote) {
       const row = { ...r } as Record<string, unknown>;
       for (const k of SERVER_ONLY) delete row[k];
       row.created_at = Number(row.created_at);
       row.updated_at = Number(row.updated_at);
-      const local = await db.t(t).get(row.id as string);
+      const local = await target.t(t).get(row.id as string);
       const newer = !local || (row.updated_at as number) > local.updated_at || (!local.dirty && (row.updated_at as number) === local.updated_at);
-      if (newer) await db.t(t).put({ ...row, dirty: 0 } as never);
+      if (newer) await target.t(t).put({ ...row, dirty: 0 } as never);
     }
   });
 }
