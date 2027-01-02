@@ -14,6 +14,18 @@ const tables = {
   payment_requests: [payment], transactions: [], audit: [],
 };
 const db = {
+  // The database-backed checkout suite covers the real atomic function.
+  rpc(name, args) {
+    assert.equal(name, 'kopor_record_collection');
+    assert.equal(args.p_ref, payment.provider_ref);
+    if (args.p_status === payment.status || payment.status === 'completed') return { data: false };
+    payment.status = args.p_status;
+    if (payment.status === 'completed') {
+      tables.transactions.push({ amount: payment.amount, verified_ref: payment.provider_ref });
+      tables.audit.push({ entity_id: payment.id });
+    }
+    return { data: true };
+  },
   from(name) {
     const table = tables[name];
     let matches = table;

@@ -31,8 +31,17 @@ Deno.serve(async (req) => {
 
     const { data: pr } = await db.from('payment_requests').select('*').eq('id', requestId).eq('org_id', orgId).maybeSingle();
     if (!pr || pr.provider_ref !== objectId) return json({ ignored: true });
-    if (pr.status === status) return json({ ok: true, unchanged: true });
-    await db.from('payment_requests').update({ status, updated_at: nowMs() }).eq('id', pr.id);
+    const standalone = !subscription && ['checkout', 'ussd'].includes(pr.kind) && !pr.invoice_id && !pr.group_id;
+    if (standalone) {
+      const { data: changed, error } = await db.rpc('kopor_record_collection', {
+        p_org: orgId, p_request: pr.id, p_ref: objectId, p_status: status, p_date: today(),
+      });
+      if (error) throw error;
+      if (!changed) return json({ ok: true, unchanged: true });
+    } else {
+      if (pr.status === status) return json({ ok: true, unchanged: true });
+      await db.from('payment_requests').update({ status, updated_at: nowMs() }).eq('id', pr.id);
+    }
 
     // Kopor Pro paid: extend the plan from today or from the current expiry, whichever is later.
     if (subscription && status === 'completed') {
@@ -61,21 +70,6 @@ Deno.serve(async (req) => {
           entity_id: inv.id, summary: `${inv.number} paid online`, at: now,
         });
       }
-    }
-    // A standalone payment link or USSD code (Money → Receive) goes into the cash book as money received.
-    // (A wallet top-up is the owner's own money moving in: not a sale, so it is not booked.)
-    if (status === 'completed' && !['payout', 'topup'].includes(pr.kind) && !pr.invoice_id && !pr.group_id) {
-      const now = nowMs();
-      await db.from('transactions').insert({
-        id: crypto.randomUUID(), org_id: orgId, created_at: now, updated_at: now, created_by: null, branch_id: null, type: 'in', category: 'sale',
-        amount: pr.amount, method: 'bank', contact_id: null, note: `${pr.note ?? ''} · Monime ${pr.kind === 'ussd' ? 'USSD' : 'link'}`.trim(), date: today(),
-        items: [], ledger_id: null, invoice_id: null, discount: 0, tax: 0, refund_of: null,
-        verified_ref: String(pr.provider_ref ?? pr.id), // only the server can set this: the app shows "Confirmed by Monime"
-      });
-      await db.from('audit').insert({
-        id: crypto.randomUUID(), org_id: orgId, created_at: now, updated_at: now, member_name: 'Monime', action: 'create', entity: 'transactions',
-        entity_id: pr.id, summary: `Received ${pr.amount / 100} online`, at: now,
-      });
     }
     // Easy payments: send the money straight on to the owner's mobile money number (unless they turned that off).
     // (Money added to the wallet on purpose stays there.)
