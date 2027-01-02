@@ -1,4 +1,4 @@
-import { clearRepayment, foldKrio, parseLocal, type Parsed } from './parser';
+import { clearRepayment, foldKrio, wordsToDigits, parseLocal, type Parsed } from './parser';
 import { parseMoney } from '@/lib/money';
 
 type Known = { contacts: string[]; products: string[] };
@@ -31,7 +31,7 @@ const methods: [Parsed['method'], RegExp][] = [
 export function normalizeShopSpeech(text: string) {
   return text.replace(/^a s[ɔo]l(?=\s+\S+\s+bags?\s+\S+\s+f[ɔo]\s+\d)/i, 'A sɛl')
     .replace(/(\d)\s+(?:yunz|lyonz)\b/gi, '$1 leones')
-    .replace(/\b(?:orange|orani|orinj),?\s+(?:moni|mone|money)\b/gi, 'Orange Money');
+    .replace(/\b(?:orange|orani|orinj|orenj|oranj|orench),?\s+(?:moni|mone|money)\b/gi, 'Orange Money');
 }
 
 const plain = (text: string) => cleanWord(text).replace(/(\d),(?=\d{3}\b)/g, '$1').replace(/[,!?;:]|[.](?!\d)|-/g, ' ').replace(/\s+/g, ' ').trim();
@@ -61,7 +61,7 @@ export function shopVocabulary(known: Known, words: Word[], products: { name: st
 }
 type Vocabulary = ReturnType<typeof shopVocabulary>;
 
-function simpleEntry(input: string, vocab: Vocabulary): Parsed | null {
+function simpleEntry(input: string, vocab: Vocabulary, allowUnpriced = false): Parsed | null {
   let text = plain(input);
   const method = methods.find(([, re]) => re.test(text));
   if (method) {
@@ -70,7 +70,21 @@ function simpleEntry(input: string, vocab: Vocabulary): Parsed | null {
     text = text.slice(0, match.index).trim().replace(/ (?:via|by|pan|with|na)$/, '');
   }
   if (/\b(?:not|never|nor|no|owe|and|plus|per|each|every|refund|change)\b/.test(text)) return null;
+  // Convert just the price phrase, never a product name or a pack size.
+  text = text.replace(/\b(fo|for) (.+?)(?= (?:leones?|lewon|leon|le)$|$)/, (match, cue, tail) => {
+    const digits = wordsToDigits(tail);
+    return /^\d+$/.test(digits) ? cue + ' ' + digits : match;
+  });
   const parts = text.match(/^(?:a |i )?(sel|sell|sold|bay|buy|bought|restock|spen|spent|spend|paid for) (.+?) (?:fo |for )?(?:le ?|sle ?)?(\d{1,8}(?:\.\d{1,2})?k?)(?: (?:leones?|lewon|leon|le))?$/);
+  if (!parts && allowUnpriced && method?.[0] !== 'credit') {
+    const sale = text.match(/^(?:a |i )?(?:sel|sell|sold) (\S+) (.+?)(?: fo| for)?$/);
+    if (sale) {
+      const qty = quantity(sale[1]);
+      const item = vocab.product(sale[2]);
+      if (qty && item) return { action: 'sale', qty, item, amount: 0, name: '',
+        method: method?.[0] ?? 'cash', category: 'other', note: '' };
+    }
+  }
   if (!parts) return null;
   const [, verb, subject, total] = parts;
   const amount = parseMoney(total);
@@ -102,6 +116,18 @@ export function spokenSale(lines: string[], vocab: Vocabulary) {
   return entry?.action === 'sale' ? entry : null;
 }
 
+// A missing or disputed sale price must not be filled in from a stock label.
+export function saleReview(lines: string[], vocab: Vocabulary) {
+  const versions = lines.filter(line => line.trim()).map(plain);
+  if (!versions.some(line => /^(?:a |i )?(?:sel|sell|sold) /.test(line))) return null;
+  const entries = versions.map(line => simpleEntry(line.replace(/^isatu /, 'a sel '), vocab, true));
+  const first = entries.find(entry => entry?.action === 'sale');
+  if (!first || entries.some(entry => !entry || entry.action !== 'sale' || entry.item !== first.item)) return null;
+  const totals = new Set(entries.map(entry => entry!.amount));
+  // Quantity and payment differences are handled by reviewSpeech before saving.
+  return { ...first, amount: totals.size === 1 ? first.amount : 0 };
+}
+
 export function localEntry(texts: string[], vocab: Vocabulary): Parsed | null {
   const versions = texts.filter(s => s.trim());
   const repayment = clearRepayment(versions, vocab.known.contacts);
@@ -125,6 +151,16 @@ export function reviewSpeech(entry: Parsed, versions: string[], vocab: Vocabular
   const heard = new Set(methods.filter(([, re]) => lines.some(line => re.test(line))).map(([m]) => m));
   const unclearMethod = heard.size > 1 || (!heard.size && (spoken || lines.some(line => /\b(?:moni|money|mobile)\b/.test(line))));
   if (heard.size === 1) result.method = [...heard][0];
+  if (spoken && result.action === 'sale') {
+    const totals = new Set<number>();
+    for (const line of lines) {
+      const entry = simpleEntry(line.replace(/^isatu /, 'a sel '), vocab, true);
+      const cue = line.match(/\b(?:for|fo|le|sle) (\d+(?:\.\d{1,2})?k?)\b|\b(\d+(?:\.\d{1,2})?k?) (?:leones?|lewon|leon|le)\b/);
+      if (entry?.action === 'sale') totals.add(entry.amount);
+      else if (cue) totals.add(parseMoney(cue[1] || cue[2]));
+    }
+    if (totals.has(0) || totals.size > 1) result.amount = 0;
+  }
   const candidates = lines.map(line => simpleEntry(line, vocab));
   const first = candidates.find(x => x?.item);
   if (!result.item && first) result.item = first.item;

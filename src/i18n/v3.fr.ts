@@ -293,6 +293,7 @@ const v3: V3Dict = {
     saveAs: 'Enregistrer comme :',
     saveAsHelp: "Choisissez une rubrique puis confirmez",
     confirmEntry: "Confirmer et enregistrer",
+    enterTotal: 'Le total est incertain. Saisissez le montant total de la vente.',
     checkedTotal: 'J’ai vérifié le total',
     needQty: "Combien ? Vérifiez la quantité avant de valider.",
     needMethod: "Choisissez le moyen de paiement.",

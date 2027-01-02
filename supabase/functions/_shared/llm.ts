@@ -3,7 +3,7 @@
 // (Free tiers listed in github.com/cheahjs/free-llm-api-resources.)
 
 import { collectSpeech } from './collectSpeech.ts';
-import { hasAmount, krioWords } from './amount.ts';
+import { hasAmount, krioWords, explicitTotal } from './amount.ts';
 
 type Msg = { role: string; content: unknown };
 interface Provider { name: string; base: string; key?: string; text: string[]; vision: string[]; extra?: (model: string) => Record<string, unknown> }
@@ -95,8 +95,7 @@ export async function complete(messages: Msg[], opts: { vision?: boolean; maxTok
 /* Speech to text with Whisper (free on Groq; any OpenAI-compatible /audio/transcriptions endpoint works). */
 // Plain letters only: special Krio letters (ɛ, ɔ) in the prompt make Whisper answer in phonetic symbols and drop
 // numbers. Krio is written here the way people type it on phones.
-const KRIO_PROMPT = 'Shop record in Sierra Leone, always with the amount in Leones. Sold 3 bags of rice for 2,500 Leones. ' +
-  'Fatu took 2 tins of oil for 360 Leones on credit. Mohamed don pay 300 Leones. A sel tu bag res fo 1,700. Spent 200 Leones on transport.';
+const KRIO_PROMPT = 'Sierra Leone shop vocabulary: Krio, English, leones, Orange Money, Afrimoney, QMoney, cash, pan tros, sel, res, pe, bay, tawzin, ondred.';
 
 const b64 = (bytes: Uint8Array) => { let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(bin); };
 
@@ -110,9 +109,9 @@ async function geminiListen(file: File, lang: string, hints: string, signal: Abo
   const data = b64(new Uint8Array(await file.arrayBuffer()));
   const text = `Write down exactly what is said in this short recording from a small shop in Sierra Leone (spoken in English or Krio${lang === 'fr' ? ', or French' : ''}). ` +
     'Write every word you hear, in the same language, including every quantity and amount of money (write numbers as digits). ' +
-    'If Krio is spoken, write it in Krio the way people type it on phones (for example "Fatu tek 2 tin ɔyl pan trɔs", "A dɔn sɛl tu bag rɛs fɔ 1700", "Mohamed dɔn pe 300"); never translate Krio into English. ' +
+    'Keep Krio in Krio. Preserve the spoken payment method (Orange Money, Afrimoney, QMoney or cash). Never infer a missing name, price, quantity or payment method. ' +
     'Do not translate, summarise, correct, add or explain anything. Reply with the words only. If nothing is said, reply with nothing.' +
-    (hints ? ` Customer and product names that may be said: ${hints}.` : '');
+    (hints ? ` Possible product names only. Do not use package sizes as prices: ${hints}.` : '');
   for (const model of list(Deno.env.get('GEMINI_STT_MODELS'), ['gemini-flash-latest', 'gemini-flash-lite-latest'])) {
     try {
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
@@ -141,7 +140,7 @@ export async function transcribe(file: File, lang: string, hints = ''): Promise<
   const first = whisper(file, lang, signal).catch((e) => { if (!signal.aborted) console.error('STT whisper', e); return null; });
   const third = krioListen(file, lang, signal);
   const [w, alt, krio] = await collectSpeech(first, second, third,
-    (text) => hasAmount(text) && (lang === 'kri' || krioWords(text) >= 2)).finally(() => pending.abort());
+    (text) => explicitTotal(text) || (hasAmount(text) && (lang === 'kri' || krioWords(text) >= 2))).finally(() => pending.abort());
   const k = krio ? { krio } : {};
   // Krio: Whisper only knows English and guesses English words; Gemini writes Krio well. So when the speech is Krio
   // (the app is in Krio, or Gemini's version is clearly Krio) Gemini's version leads and Whisper's is the backup.

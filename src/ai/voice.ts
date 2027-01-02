@@ -99,9 +99,8 @@ export interface Heard { text: string; alt: string; krio: string }
 
 /** Turn a recording into text with the Kopor cloud: Whisper, plus Gemini's version (alt) and the Krio listener's (krio). */
 export async function transcribe(recorded: Blob, lang: string, hints = ''): Promise<Heard> {
-  const blob = await toWav16k(recorded);
+  const [blob, sb] = await Promise.all([toWav16k(recorded), getSupabase()]);
   const file = new File([blob], `speech.${blob.type === 'audio/wav' ? 'wav' : extFor(blob.type)}`, { type: blob.type || 'audio/webm' });
-  const sb = await getSupabase();
   if (!sb) throw new Error('voice.needCloud');
   const form = new FormData();
   form.append('file', file); form.append('lang', lang);

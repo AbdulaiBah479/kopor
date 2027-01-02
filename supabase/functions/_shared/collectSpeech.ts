@@ -8,23 +8,35 @@ export async function collectSpeech(
 ) {
   let w: { text: string; provider: string } | null = null;
   let alt: string | null = null, krio: string | null = null;
+  let firstDone = false, secondDone = false;
   let finished = false;
   let grace: ReturnType<typeof setTimeout> | undefined;
   await new Promise<void>((resolve) => {
     const limit = setTimeout(finish, 15_000);
     function finish() {
+      if (finished) return;
       finished = true;
       clearTimeout(limit);
       clearTimeout(grace);
       resolve();
     }
+
+    function check() {
+      if (finished) return;
+      // Both primary listeners agree word for word. No need to wait on a stalled third.
+      if (alt && w?.text && ready(alt) && alt.trim().toLowerCase() === w.text.trim().toLowerCase()) {
+        finish();
+        return;
+      }
+      // Keep the full cross-check window for a lone result or different transcripts.
+      if (!grace && ((alt && ready(alt)) || (firstDone && secondDone && w?.text && ready(w.text)))) {
+        grace = setTimeout(finish, 1500);
+      }
+    }
     const done = Promise.allSettled([
-      first.then((value) => { w = value; }),
-      second.then((value) => {
-        alt = value;
-        if (!finished && value && ready(value)) grace = setTimeout(finish, 1500);
-      }),
-      third.then((value) => { krio = value; }),
+      first.then(value => { w = value; }).finally(() => { firstDone = true; check(); }),
+      second.then(value => { alt = value; }).finally(() => { secondDone = true; check(); }),
+      third.then(value => { krio = value; }),
     ]);
     void done.then(finish);
   });

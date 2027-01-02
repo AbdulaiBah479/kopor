@@ -5,3 +5,6 @@ export const hasAmount = (t: string) => NUMBER.test(t);
 // Everyday Krio words that are rare in English: two or more different ones mean the speaker used Krio.
 const KRIO = /(?:^|[^\p{L}])(dɔn|don|tek|sɛl|bay|pe|wetin|dɛn|den|pan|trɔs|tros|ɔw|kɔpɔ|kopor|rɛs|ɔyl|oyl|wan|tu|tri|fɔ|fo|na|di|mi|una|gi|kam|lɛf|tide|yɛstade|tawzin|ɔndrɛd)(?=$|[^\p{L}])/giu;
 export const krioWords = (s: string) => new Set([...s.toLowerCase().matchAll(KRIO)].map((m) => m[1])).size;
+
+// Require a price cue. A count such as "two bags" is not a total.
+export const explicitTotal = (text: string) => /(?:\b(?:for|fo|le|sle)\s*\d[\d,.]*|\b\d[\d,.]*\s+(?:leones?|lewon)\b)/i.test(text.normalize('NFC').replace(/\u0254/g, 'o'));

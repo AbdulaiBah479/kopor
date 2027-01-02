@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupEntry, normalizeShopSpeech, spokenSale, localEntry, reviewSpeech, shopVocabulary, validWord, wordKey } from '@/ai/shopSpeech';
+import { groupEntry, normalizeShopSpeech, spokenSale, saleReview, localEntry, reviewSpeech, shopVocabulary, validWord, wordKey } from '@/ai/shopSpeech';
 import { parseLocal } from '@/ai/parser';
 import { getMeta, setMeta } from '@/db/repo';
 import { removeOrgFromDevice } from '@/domain/org';
@@ -90,5 +90,34 @@ describe('voice safeguards', () => {
     for (const key of keys) await setMeta(key, ['fixture']);
     await removeOrgFromDevice('one');
     expect(await Promise.all(keys.map(key => getMeta(key, [])))).toEqual([[], [], ['fixture']]);
+  });
+});
+
+describe('spoken shop totals', () => {
+  it('never treats a spoken quantity without a price as the amount', () => {
+    const lines = ['A sel tu bag res Orange Money'];
+    const sale = saleReview(lines, vocab)!;
+    expect(sale).toMatchObject({ qty: 2, amount: 0, item: 'Rice 50kg bag', method: 'orange' });
+    expect(reviewSpeech({ ...sale, amount: 200 }, lines, vocab, true).result.amount).toBe(0);
+    expect(saleReview(['Sold two bags of rice for 500 cash'], vocab)?.amount).toBe(50000);
+    expect(saleReview(['Sold two bags of rice for 1700 cash'], vocab)?.amount).toBe(170000);
+  });
+
+  it('understands a Krio price in words and standardizes the payment method', () => {
+    const text = normalizeShopSpeech('A sɛl tu bag rɛs fɔ fayv ɔndrɛd leones, orenj moni.');
+    expect(text).toContain('Orange Money');
+    expect(localEntry([text], vocab)).toMatchObject({ amount: 50000, qty: 2, method: 'orange' });
+  });
+  it.each(['Afri Moni', 'Q Moni', 'kash'])('keeps %s distinct from Orange Money', method => {
+    const line = 'A sel tu bag res fo 500 ' + method;
+    const entry = localEntry([line], vocab)!;
+    expect(entry.method).toBe(method === 'kash' ? 'cash' : method.startsWith('Afri') ? 'afrimoney' : 'qmoney');
+  });
+  it('requires total entry for two prices even when one voice sounds like Isatu', () => {
+    const lines = ['Isatu tu bag rice 1,700 Orange Money', 'A sɛl tu bag rɛs fɔ 500 Orange Money'];
+    const sale = saleReview(lines, vocab)!;
+    expect(sale).toMatchObject({ action: 'sale', amount: 0, name: '', qty: 2 });
+    expect(reviewSpeech({ ...sale, amount: 170000 }, lines, vocab, true).result.amount).toBe(0);
+    expect(saleReview(['Sold two bags of rice for 500 cash', 'Sold two bags of sugar for 500 cash'], vocab)).toBeNull();
   });
 });

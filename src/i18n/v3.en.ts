@@ -291,6 +291,7 @@ const v3 = {
     saveAs: 'Save as:',
     saveAsHelp: "Choose a category, then confirm below",
     confirmEntry: "Confirm and save",
+    enterTotal: 'The total is unclear. Enter the full sale amount for all items.',
     checkedTotal: 'I checked the total',
     needQty: "How many? Check the quantity before saving.",
     needMethod: "Choose the payment method before saving.",

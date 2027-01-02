@@ -1,3 +1,4 @@
+import { explicitTotal } from '../../supabase/functions/_shared/amount';
 import { describe, expect, it, vi } from 'vitest';
 import { clearRepayment } from '@/ai/parser';
 import { collectSpeech } from '../../supabase/functions/_shared/collectSpeech';
@@ -51,5 +52,31 @@ describe('slow speech providers', () => {
   it('returns immediately when all listeners finish', async () => {
     const first = { text: 'hello', provider: 'test' };
     expect(await collectSpeech(Promise.resolve(first), Promise.resolve(null), Promise.resolve(null), () => false)).toEqual([first, null, null]);
+  });
+});
+
+describe('speech timing with a slow third listener', () => {
+  it('finishes immediately on two matching clear totals', async () => {
+    vi.useFakeTimers();
+    try {
+      const text = 'Sold two bags of rice for 500 Orange Money';
+      const reply = collectSpeech(Promise.resolve({ text, provider: 'test' }), Promise.resolve(text), new Promise(() => {}), explicitTotal);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(vi.getTimerCount()).toBe(0);
+      expect((await reply)[1]).toBe(text);
+    } finally { vi.useRealTimers(); }
+  });
+  it('bounds the wait after one clear price if the other main listener failed', async () => {
+    vi.useFakeTimers();
+    try {
+      const text = 'A sɛl tu bag rɛs fɔ 500';
+      const reply = collectSpeech(Promise.resolve({ text, provider: 'test' }), Promise.resolve(null), new Promise(() => {}), explicitTotal);
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(vi.getTimerCount()).toBe(0);
+      expect((await reply)[0]?.text).toBe(text);
+    } finally { vi.useRealTimers(); }
+  });
+  it('does not mistake a quantity or pack size for an explicit total', () => {
+    expect(explicitTotal('Sold 2 bags of rice 50kg')).toBe(false);
   });
 });

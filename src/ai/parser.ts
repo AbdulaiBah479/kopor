@@ -24,7 +24,7 @@ const UNITS: Record<string, number> = {
 const MULT: Record<string, number> = { ondred: 100, hundred: 100, tawzin: 1000, tauzin: 1000, thousand: 1000, milyon: 1e6, million: 1e6 };
 
 /** "tri ondred" -> "300", "2 tawzin" -> "2000", "fo tawzin" -> "4000". ("fo" alone is Krio "for", so it only counts before a multiplier.) */
-function wordsToDigits(t: string) {
+export function wordsToDigits(t: string) {
   const toks = t.split(/\s+/);
   const out: string[] = [];
   for (let i = 0; i < toks.length; i++) {

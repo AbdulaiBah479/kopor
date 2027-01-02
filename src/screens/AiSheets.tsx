@@ -2,7 +2,7 @@
 import { useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { VoiceWords } from './VoiceWords';
-import { groupEntry, localEntry, normalizeShopSpeech, spokenSale, reviewSpeech, shopVocabulary, wordKey, type Word } from '@/ai/shopSpeech';
+import { groupEntry, localEntry, normalizeShopSpeech, spokenSale, saleReview, reviewSpeech, shopVocabulary, wordKey, type Word } from '@/ai/shopSpeech';
 import { useMemo, useEffect, useRef, useState } from 'react';
 import { toDataUrl } from '@/lib/image';
 import { canSpeak, sayMoney, speak } from '@/lib/speak';
@@ -97,7 +97,7 @@ export function VoiceSheet() {
     r = reviewed.result;
     setUnclearMethod(reviewed.unclearMethod || (r.method === 'credit' && !r.name));
     // Speech-to-text sometimes misses the amount. For a known product, work it out from the price list (shown for checking).
-    const p = !r.amount && (r.action === 'sale' || r.action === 'credit_given') && r.item ? findByName(book.products, r.item) : undefined;
+    const p = !(spoken && r.action === 'sale') && !r.amount && (r.action === 'sale' || r.action === 'credit_given') && r.item ? findByName(book.products, r.item) : undefined;
     if (p && p.price > 0 && r.qty) r.amount = p.price * r.qty;
     setFromPrice(!!(p && p.price > 0 && r.qty));
     setResult(r);
@@ -137,7 +137,7 @@ export function VoiceSheet() {
       const heard = first || alt || krio;
       if (!heard) throw new Error('voice.tooShort');
       setText(heard);
-      const local = spokenSale(versions, vocab) ?? localEntry(versions, vocab);
+      const local = spokenSale(versions, vocab) ?? saleReview(versions, vocab) ?? localEntry(versions, vocab);
       // For sales, parse the original transcript once instead of rewriting it first.
       const saleCue = versions.some(line => /^(?:a |i )?(?:s[eɛ]l|sell|sold) /i.test(line.trim()));
       const said = !local && !saleCue && !versions.some(groupEntry) && smart && navigator.onLine ? await fixTranscript(heard, book, 3000, first ? alt : '', heard === krio ? '' : krio) : heard;
@@ -221,7 +221,7 @@ export function VoiceSheet() {
   };
 
   // The user always chooses where it goes; the AI's guess is only the highlighted suggestion.
-  const valid = result && result.amount > 0;
+  const valid = result && (result.amount > 0 || (voicePreview && result.action === 'sale'));
   const suggested: SaveAs = result && result.action !== 'unknown' ? result.action : 'sale';
   const selected = choice ?? suggested;
   const product = result?.item ? findByName(book.products, result.item) : undefined;
@@ -265,6 +265,7 @@ export function VoiceSheet() {
       {result && (valid ? (
         <div className="card flat stack" data-testid="ai-preview" ref={previewRef}>
           {voicePreview ? <>
+            {amount <= 0 && <div className="alert info" role="status" data-testid="voice-need-total">{t('aix.enterTotal')}</div>}
             <Field label={t('common.total')}>
               <MoneyInput key={result.amount} name="voice-total" value={amount} onChange={value => {
                 setEditedAmount(value); setCheckedTotal(false); setFromPrice(false);
@@ -314,7 +315,7 @@ export function VoiceSheet() {
           {missingMethod && <div role="alert" className="alert small">{t('aix.needMethod')}</div>}
           {selected === 'expense' && <div className="row between"><span>{t('cash.category')}</span><b>{t(`categories.${result.category}`)}</b></div>}
           {fromPrice && <div className="small muted" data-testid="from-price">{t('ai.fromPrice')}</div>}
-          {canSpeak() && !missingQty && <button type="button" className="btn sm ghost" style={{ alignSelf: 'flex-start' }} onClick={() => readBack({ ...result, action: selected })}><Icon name="mic" size={16} /> {t('simple.hear')}</button>}
+          {canSpeak() && !missingQty && <button type="button" className="btn sm ghost" style={{ alignSelf: 'flex-start' }} onClick={() => readBack({ ...result, amount, action: selected })}><Icon name="mic" size={16} /> {t('simple.hear')}</button>}
           {result.action !== 'unknown' && <div className="row between" data-testid="ai-suggestion"><span>{t('aix.suggested')}</span><b>{t(`ai.actions.${result.action}`)}</b></div>}
           <div className="small"><b>{t('aix.saveAs')}</b> <span className="muted">{t('aix.saveAsHelp')}</span></div>
           <div className="save-as" role="group" aria-label={t('aix.saveAs')}>

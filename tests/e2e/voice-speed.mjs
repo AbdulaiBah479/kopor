@@ -15,6 +15,9 @@ try {
     if (!new URL(req.url()).pathname.endsWith('/functions/v1/ai')) return req.url().startsWith('http://127.0.0.1:4189/') ? route.continue() : route.abort();
     const speech = req.headers()['content-type']?.includes('multipart');
     calls.push(speech ? 'speech' : 'interpretation');
+    if (speech && calls.length === 4) return route.fulfill({ json: {
+      text: 'A sɛl tu bag rɛs fɔ 1700 Orange Money', alt: 'A sel tu bag rice fo 500 yunz orani moni'
+    } });
     if (speech && calls.length >= 3) return route.fulfill({ json: { text: 'A sɔl tu bag rɛs fɔ 1700, orange, moni.' } });
     if (speech && calls.length > 1) return route.fulfill({ json: {
       text: 'Isatu tu bag rice 500 yunz orani moni', alt: 'A sɛl tu bag rice 500 leones Orange Money'
@@ -147,6 +150,13 @@ try {
   await page.waitForTimeout(1800);
   await mic.click();
   await total.waitFor();
+  await page.getByTestId('voice-need-total').waitFor();
+  assert.equal(await total.inputValue(), '');
+  assert.equal(await check.isDisabled(), true);
+  assert.equal(await save.isDisabled(), true);
+  assert.equal(await page.getByTestId('from-price').count(), 0);
+  assert.equal(await page.getByTestId('voice-method').inputValue(), 'orange');
+  console.log('Disputed Le 500 and Le 1,700 totals require a new amount. Stock price was not used.');
   await total.fill('500');
   await check.check();
   await save.click();
