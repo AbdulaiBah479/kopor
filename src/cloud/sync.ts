@@ -93,13 +93,19 @@ let running: Promise<void> | null = null;
 export function syncNow(orgId: string): Promise<void> {
   if (running) return running;
   running = (async () => {
-    const sb = await getSupabase();
-    if (!sb) { emit({ status: 'off' }); return; }
-    const { data } = await sb.auth.getSession();
-    if (!data.session) { emit({ status: 'off' }); return; }
-    if (!navigator.onLine) { emit({ status: 'offline' }); return; }
-    emit({ status: 'syncing', error: undefined });
+    // On a fresh offline launch the optional cloud chunk may never have been cached.
+    // Leave local-only books off. The online event retries when the connection returns.
+    if (!navigator.onLine) {
+      if (state.status !== 'off') emit({ status: 'offline' });
+      return;
+    }
     try {
+      const sb = await getSupabase();
+      if (!sb) { emit({ status: 'off' }); return; }
+      const { data } = await sb.auth.getSession();
+      if (!data.session) { emit({ status: 'off' }); return; }
+      if (!navigator.onLine) { emit({ status: 'offline' }); return; }
+      emit({ status: 'syncing', error: undefined });
       rejected = [];
       const { deviceSeen, newDeviceId } = await import('./protect');
       if ((await deviceSeen(orgId).catch(() => 'ok')) === 'revoked') {

@@ -78,7 +78,14 @@ export function Home() {
     let cancelled = false;
     let stop: (() => void) | undefined;
     getMeta('tourDone', false).then((done) => {
-      if (!done && !cancelled && !device.simple) setTimeout(() => { if (!cancelled) import('@/features/tour').then((m) => { if (!cancelled) stop = m.startTour(t); }); }, 600);
+      if (done || cancelled || device.simple) return;
+      setTimeout(async () => {
+        if (cancelled) return;
+        // Optional web assets may be unavailable on the first offline visit.
+        // Keep tourDone unset so the next Home visit can try again.
+        const tour = await import('@/features/tour').catch(() => null);
+        if (!cancelled && tour) stop = tour.startTour(t);
+      }, 600);
     });
     // Leaving Home ends the tour so its overlay never sits on top of another screen.
     return () => { cancelled = true; stop?.(); };
