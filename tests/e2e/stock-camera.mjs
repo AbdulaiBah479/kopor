@@ -66,6 +66,8 @@ try {
   await page.waitForFunction(() => [...document.querySelectorAll('input')].some(i => i.value === '4006381333931'));
   await page.waitForFunction(() => window.testTrack.readyState === 'ended');
   assert.match(await page.getByTestId('scan-result').innerText(), /Barcode read.*No matching product/);
+  assert.match(await page.getByTestId('scan-result').innerText(), /4006381333931/);
+  assert.ok(await page.getByTestId('scan-result').evaluate(e => e.getBoundingClientRect().bottom <= innerHeight));
   console.log('QR and EAN-13 passed with an unresponsive native detector. Both camera tracks released.');
 } finally {
   await browser.close();

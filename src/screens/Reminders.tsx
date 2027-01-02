@@ -32,10 +32,16 @@ function AppDailyReminder() {
       <button className={`btn sm ${on ? '' : 'primary'}`} disabled={on === null} onClick={async () => {
         try {
           if (on) { await disableDailyReminder(); setOn(false); toast(t('push.off')); return; }
-          if (!(await enableDailyReminder())) { toast(t('push.denied'), { tone: 'error' }); return; }
+          setOn(null);
+          if (!(await enableDailyReminder())) { setOn(false); toast(t('push.denied'), { tone: 'error' }); return; }
+          if (!(await scheduleDailyReminder(book, i18n.t, { owner: can('reports'), closes: can('close'), closeHour: device.closeHour }))) {
+            throw new Error(t('daily.queueError'));
+          }
           setOn(true); toast(t('push.on'));
-          await scheduleDailyReminder(book, i18n.t, { closes: can('close'), closeHour: device.closeHour });
-        } catch (e) { fail(e); }
+        } catch (e) {
+          await disableDailyReminder().catch(() => {});
+          setOn(false); fail(e);
+        }
       }}>{on ? t('push.turnOff') : t('push.turnOn')}</button>
       {on && can('close') && <label className="w-full">{t('prefs.closeHour')}{' '}
         <select className="input" data-testid="close-hour" value={device.closeHour} onChange={(e) => setDevice({ closeHour: Number(e.target.value) })}>

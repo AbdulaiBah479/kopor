@@ -75,31 +75,42 @@ export async function disableDailyReminder() {
 export async function scheduleDailyReminder(book: Book, t: TFunction, opts: { owner?: boolean; closes?: boolean; closeHour?: number } = {}) {
   if (!isNative() || !(await dailyReminderOn())) return;
   const { LocalNotifications } = await import('@capacitor/local-notifications');
-  if ((await LocalNotifications.checkPermissions()).display !== 'granted') return;
+  if ((await LocalNotifications.checkPermissions()).display !== 'granted') return false;
+  // Avoid a second permission activity while Android is returning from the notification prompt.
+  const exact = await LocalNotifications.checkExactNotificationSetting().then(p => p.exact_alarm === 'granted').catch(() => false);
+  const expected: number[] = [];
+  const verify = async () => {
+    if (!expected.length) return true; // No digest or closing reminder due.
+    const pending = new Set((await LocalNotifications.getPending()).notifications.map(n => n.id));
+    return expected.every(id => pending.has(id));
+  };
   await LocalNotifications.cancel({ notifications: [...IDS, ...CLOSE_IDS].map((id) => ({ id })) });
   // Every evening (19:00 unless changed in Reminders; 0 = off): count the cash and check mobile money (skipped today if the day is already closed).
   const closeHour = opts.closeHour ?? CLOSE_HOUR;
   if (opts.closes && closeHour > 0) {
+    expected.push(...CLOSE_IDS);
     const closedToday = book.closings.some((c) => c.date === today());
     const evening = nextMorning(new Date(), closeHour);
     if (closedToday && evening.toDateString() === new Date().toDateString()) evening.setDate(evening.getDate() + 1);
     await LocalNotifications.schedule({
       notifications: CLOSE_IDS.map((id, i) => {
         const at = new Date(evening); at.setDate(at.getDate() + i);
-        return { id, title: t('daily.closeTitle'), body: t('daily.closeBody'), schedule: { at, allowWhileIdle: true }, extra: { url: '#/cash' } };
+        return { id, isExactNotification: exact, title: t('daily.closeTitle'), body: t('daily.closeBody'), schedule: { at, allowWhileIdle: true }, extra: { url: '#/cash' } };
       }),
     });
   }
   const body = digestText(t, dailyDigest(book, undefined, { owner: opts.owner }));
-  if (!body) return;
+  if (!body) return verify();
+  expected.push(...IDS);
   const first = nextMorning();
   await LocalNotifications.schedule({
     notifications: IDS.map((id, i) => {
       const at = new Date(first); at.setDate(at.getDate() + i);
       return {
-        id, title: t('daily.title', { name: book.org.name }), body: i === 0 ? body : t('daily.nudge'),
+        id, isExactNotification: exact, title: t('daily.title', { name: book.org.name }), body: i === 0 ? body : t('daily.nudge'),
         schedule: { at, allowWhileIdle: true }, extra: { url: '#/reminders' },
       };
     }),
   });
+  return verify();
 }

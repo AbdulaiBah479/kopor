@@ -42,6 +42,7 @@ export function StockList() {
     .filter((p) => !q || `${p.name} ${p.sku}`.toLowerCase().includes(q.toLowerCase()))
     .sort((a, b) => a.name.localeCompare(b.name));
 
+  const match = scanned && rows.length === 1 && rows[0].sku === q ? rows[0] : null;
   // Price list to share on WhatsApp (a simple online catalogue): every product with a price, sold-out items marked.
   const catalogText = () => {
     const lines = [...book.products].filter((p) => p.price > 0).sort((a, b) => a.name.localeCompare(b.name))
@@ -70,9 +71,12 @@ export function StockList() {
       )}
       <Seg value={filter} onChange={setFilter} options={[['all', t('common.all')], ['low', t('stock.lowTab')], ...(soon.length ? [['expiring', t('pack.expiringTab')] as [typeof filter, string]] : [])]} />
       <Search value={q} onChange={value => { setScanned(false); setQ(value); }} placeholder={t('stock.searchPh')} />
-      <ScanToggle onCode={code => { setFilter('all'); setQ(code); setScanned(true); }} label={t('scan.find')} />
-      {scanned && <div role="status" className="small" data-testid="scan-result">
-        {t(rows.length ? 'scan.read' : 'scan.noMatch')}
+      <ScanToggle onCode={code => { setFilter('all'); setQ(code); setScanned(true); requestAnimationFrame(() => document.getElementById('stock-scan-result')?.scrollIntoView({ block: 'center' })); }} label={t('scan.find')} />
+      {scanned && <div id="stock-scan-result" role="status" className="alert good" data-testid="scan-result">
+        <Icon name="check" /><div className="min-w-0 break-all"><strong>{t(rows.length ? 'scan.read' : 'scan.noMatch')}</strong>
+          <div>{q}</div>
+          {match && <div>{match.name} · {formatMoney(match.price)} · {levels.get(match.id) ?? 0} {match.unit}</div>}
+        </div>
       </div>}
       {can('stock') && book.products.length > 0 && <button type="button" className="btn tinted block" data-testid="stock-count" onClick={() => openSheet(t('count.title'), <CountSheet />)}><Icon name="check" size={18} /> {t('count.title')}</button>}
       {can('stock') && <RestockCard />}
